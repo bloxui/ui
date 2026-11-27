@@ -1,0 +1,22 @@
+{
+  "name": "block-kanban-board",
+  "type": "block",
+  "title": "Kanban board",
+  "description": "A sprint board with keyboard-accessible cards you can move between columns.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [
+    "icons",
+    "avatar",
+    "badge",
+    "button",
+    "card",
+    "kanban"
+  ],
+  "files": [
+    {
+      "path": "blocks/kanban-board.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { Avatar } from \"~ui/avatar\";\nimport { Badge } from \"~ui/badge\";\nimport { Button } from \"~ui/button\";\nimport { Card, CardDescription, CardHeader, CardTitle } from \"~ui/card\";\nimport { Kanban, type KanbanColumn } from \"~ui/kanban\";\nimport { PlusIcon } from \"~lib/icons\";\n\nconst initialColumns: KanbanColumn[] = [\n  { id: \"backlog\", title: \"Backlog\", tone: \"neutral\", cards: [\n    { id: \"task-1\", title: \"Map onboarding flow\", description: \"Outline the first-run experience.\", footer: <Badge size=\"sm\">Design</Badge> },\n    { id: \"task-2\", title: \"Audit empty states\", description: \"Review key screens for new users.\", footer: <Badge size=\"sm\" tone=\"brand\">Product</Badge> },\n  ] },\n  { id: \"progress\", title: \"In progress\", tone: \"brand\", cards: [\n    { id: \"task-3\", title: \"Build account settings\", description: \"Profile and notification preferences.\", footer: <Avatar name=\"Ada Lovelace\" size=\"xs\" /> },\n  ] },\n  { id: \"review\", title: \"In review\", tone: \"warning\", cards: [\n    { id: \"task-4\", title: \"Update navigation\", description: \"Test the mobile sidebar behavior.\", footer: <Badge size=\"sm\" tone=\"warning\">Review</Badge> },\n  ] },\n  { id: \"done\", title: \"Done\", tone: \"success\", cards: [\n    { id: \"task-5\", title: \"Set up project tokens\", description: \"Theme colors and spacing are ready.\", footer: <Badge size=\"sm\" tone=\"success\">Merged</Badge> },\n  ] },\n];\n\n/** A compact project board with keyboard accessible drag-and-drop cards. */\nexport function KanbanBoardBlock() {\n  const [columns, setColumns] = React.useState(initialColumns);\n  const [nextTask, setNextTask] = React.useState(6);\n  const taskCount = columns.reduce((total, column) => total + column.cards.length, 0);\n\n  function addTask() {\n    const card = { id: `task-${nextTask}`, title: `New task ${nextTask}`, description: \"Add a short task description.\", footer: <Badge size=\"sm\">New</Badge> };\n    setColumns((current) => current.map((column) => column.id === \"backlog\" ? { ...column, cards: [...column.cards, card] } : column));\n    setNextTask((value) => value + 1);\n  }\n\n  return (\n    <main className=\"min-h-dvh bg-sunken p-4 sm:p-8\">\n      <div className=\"mx-auto max-w-7xl space-y-6\">\n        <header className=\"flex flex-wrap items-end justify-between gap-4\">\n          <div className=\"space-y-1\"><p className=\"text-sm font-medium text-brand-text\">Workspace / Product</p><h1 className=\"text-3xl font-bold tracking-tight\">Sprint board</h1><p className=\"text-muted\">Plan, track, and move work across your team.</p></div>\n          <Button onClick={addTask} leftIcon={<PlusIcon />}>Add task</Button>\n        </header>\n        <Card>\n          <CardHeader className=\"flex-row items-center justify-between gap-4\">\n            <div><CardTitle as=\"h2\">Product sprint</CardTitle><CardDescription>{taskCount} tasks · Updated just now</CardDescription></div>\n            <div className=\"flex -space-x-2\"><Avatar name=\"Ada Lovelace\" size=\"sm\" className=\"ring-2 ring-surface\" /><Avatar name=\"Grace Hopper\" size=\"sm\" className=\"ring-2 ring-surface\" /><Avatar name=\"Alan Turing\" size=\"sm\" className=\"ring-2 ring-surface\" /></div>\n          </CardHeader>\n        </Card>\n        <Kanban columns={columns} onColumnsChange={setColumns} aria-label=\"Product sprint board\" />\n        <p className=\"text-xs text-muted\">Drag cards to move them. Keyboard: focus a card, press Space, use arrow keys, then Space to drop.</p>\n      </div>\n    </main>\n  );\n}\n"
+    }
+  ]
+}

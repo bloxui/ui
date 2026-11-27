@@ -2,8 +2,14 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardBlock } from "./dashboard";
+import { ForgotPasswordBlock } from "./forgot-password";
+import { HeroSectionBlock } from "./hero-section";
+import { KanbanBoardBlock } from "./kanban-board";
 import { ErrorPageBlock } from "./error-page";
 import { NotFoundBlock } from "./not-found";
+import { OTPVerifyBlock } from "./otp-verify";
+import { PricingBlock } from "./pricing";
+import { ProfileBlock } from "./profile";
 import { LoginBlock } from "./login";
 import { SettingsBlock } from "./settings";
 import { passwordStrength, SignupBlock } from "./signup";
@@ -188,5 +194,117 @@ describe("ErrorPageBlock", () => {
     render(<ErrorPageBlock status={403} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Access denied");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ForgotPasswordBlock", () => {
+  it("rejects an invalid email without sending", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ForgotPasswordBlock onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText(/Email address/), "not-an-email");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(screen.getByLabelText(/Email address/)).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("sends the trimmed email and confirms, or explains a failure", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(undefined);
+    render(<ForgotPasswordBlock onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText(/Email address/), "  ada@example.com ");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(onSubmit).toHaveBeenCalledWith("ada@example.com");
+    expect(await screen.findByText(/couldn’t send the reset link/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText("Check your inbox")).toBeInTheDocument();
+    expect(screen.queryByText(/couldn’t send the reset link/)).not.toBeInTheDocument();
+  });
+});
+
+describe("OTPVerifyBlock", () => {
+  it("asks for all six digits, then verifies the code", async () => {
+    const user = userEvent.setup();
+    const onVerify = vi.fn();
+    render(<OTPVerifyBlock onVerify={onVerify} />);
+
+    await user.click(screen.getByRole("button", { name: "Verify email" }));
+    expect(screen.getByText("Enter all six digits to continue.")).toBeInTheDocument();
+    expect(onVerify).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("123456");
+    await user.click(screen.getByRole("button", { name: "Verify email" }));
+    expect(onVerify).toHaveBeenCalledWith("123456");
+    expect(await screen.findByText(/Code verified/)).toBeInTheDocument();
+  });
+
+  it("resends a code", async () => {
+    const user = userEvent.setup();
+    const onResend = vi.fn();
+    render(<OTPVerifyBlock onResend={onResend} />);
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    expect(onResend).toHaveBeenCalledOnce();
+    expect(await screen.findByText("A new code has been sent.")).toBeInTheDocument();
+  });
+});
+
+describe("PricingBlock", () => {
+  it("shows yearly prices first and switches to monthly", async () => {
+    const user = userEvent.setup();
+    const onSelectPlan = vi.fn();
+    render(<PricingBlock onSelectPlan={onSelectPlan} />);
+
+    expect(screen.getByText("$240 billed yearly")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Choose Pro" }));
+    expect(onSelectPlan).toHaveBeenLastCalledWith("Pro", "yearly");
+
+    await user.click(screen.getByRole("radio", { name: "Monthly" }));
+    expect(screen.getByText("$25")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Choose Pro" }));
+    expect(onSelectPlan).toHaveBeenLastCalledWith("Pro", "monthly");
+  });
+});
+
+describe("HeroSectionBlock", () => {
+  it("shows the message and both actions", () => {
+    render(<HeroSectionBlock title="Ship faster" primaryHref="/start" secondaryHref="/docs" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ship faster");
+    expect(screen.getByRole("link", { name: /Get started/ })).toHaveAttribute("href", "/start");
+    expect(screen.getByRole("link", { name: "Explore components" })).toHaveAttribute("href", "/docs");
+  });
+});
+
+describe("KanbanBoardBlock", () => {
+  it("adds a task to the backlog", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoardBlock />);
+    expect(screen.getByText(/5 tasks/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+    expect(screen.getByText(/6 tasks/)).toBeInTheDocument();
+    expect(screen.getByText("New task 6")).toBeInTheDocument();
+  });
+});
+
+describe("ProfileBlock", () => {
+  it("saves every field the form shows", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ProfileBlock onSave={onSave} />);
+
+    const name = screen.getByLabelText(/Full name/);
+    await user.clear(name);
+    await user.type(name, "Grace Hopper");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onSave).toHaveBeenCalledWith({
+      name: "Grace Hopper",
+      email: "ada@example.com",
+      role: "Product designer",
+      location: "London, United Kingdom",
+      bio: "Building thoughtful tools for creative teams.",
+    });
   });
 });

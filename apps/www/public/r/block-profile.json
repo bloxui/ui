@@ -1,0 +1,23 @@
+{
+  "name": "block-profile",
+  "type": "block",
+  "title": "Profile",
+  "description": "An editable profile page for personal details, bio and account identity.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [
+    "avatar",
+    "badge",
+    "button",
+    "card",
+    "field",
+    "input",
+    "textarea"
+  ],
+  "files": [
+    {
+      "path": "blocks/profile.tsx",
+      "content": "\"use client\";\n\nimport type { FormEvent } from \"react\";\nimport { Avatar } from \"~ui/avatar\";\nimport { Badge } from \"~ui/badge\";\nimport { Button } from \"~ui/button\";\nimport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from \"~ui/card\";\nimport { Field } from \"~ui/field\";\nimport { Input } from \"~ui/input\";\nimport { Textarea } from \"~ui/textarea\";\n\nexport interface ProfileBlockProps {\n  name?: string;\n  email?: string;\n  onSave?: (data: ProfileData) => void;\n  onChangePhoto?: () => void;\n}\n\nexport interface ProfileData {\n  name: string;\n  email: string;\n  role: string;\n  location: string;\n  bio: string;\n}\n\n/** An editable account profile with identity summary and personal information fields. */\nexport function ProfileBlock({ name = \"Ada Lovelace\", email = \"ada@example.com\", onSave, onChangePhoto }: ProfileBlockProps) {\n  function save(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    const data = new FormData(event.currentTarget);\n    const field = (key: keyof ProfileData) => String(data.get(key) ?? \"\").trim();\n    onSave?.({ name: field(\"name\"), email: field(\"email\"), role: field(\"role\"), location: field(\"location\"), bio: field(\"bio\") });\n  }\n\n  return (\n    <main className=\"min-h-dvh bg-sunken px-4 py-8 sm:px-6\">\n      <div className=\"mx-auto max-w-5xl space-y-6\">\n        <header><h1 className=\"text-3xl font-bold tracking-tight\">Profile</h1><p className=\"mt-1 text-muted\">Manage your personal details and how you appear to your team.</p></header>\n        <Card>\n          <CardContent className=\"flex flex-wrap items-center gap-5 py-6\">\n            <Avatar name={name} size=\"xl\" />\n            <div className=\"min-w-48 flex-1\"><h2 className=\"text-xl font-semibold\">{name}</h2><p className=\"text-muted\">{email}</p><div className=\"mt-2 flex flex-wrap gap-2\"><Badge tone=\"brand\">Workspace admin</Badge><Badge tone=\"success\" dot>Active</Badge></div></div>\n            <Button variant=\"outline\" tone=\"neutral\" onClick={onChangePhoto}>Change photo</Button>\n          </CardContent>\n        </Card>\n        <Card>\n          <CardHeader><CardTitle as=\"h2\">Personal information</CardTitle><CardDescription>Update the information connected to your account.</CardDescription></CardHeader>\n          <form onSubmit={save}>\n            <CardContent className=\"grid gap-5 sm:grid-cols-2\">\n              <Field label=\"Full name\" required><Input name=\"name\" defaultValue={name} autoComplete=\"name\" /></Field>\n              <Field label=\"Email address\" required><Input name=\"email\" type=\"email\" defaultValue={email} autoComplete=\"email\" /></Field>\n              <Field label=\"Role\"><Input name=\"role\" defaultValue=\"Product designer\" /></Field>\n              <Field label=\"Location\"><Input name=\"location\" defaultValue=\"London, United Kingdom\" autoComplete=\"address-level2\" /></Field>\n              <Field label=\"Bio\" hint=\"A few words about what you do.\" className=\"sm:col-span-2\"><Textarea name=\"bio\" defaultValue=\"Building thoughtful tools for creative teams.\" rows={4} /></Field>\n            </CardContent>\n            <CardFooter className=\"justify-end gap-3 border-t border-border pt-5\">\n              <Button type=\"reset\" variant=\"outline\" tone=\"neutral\">Cancel</Button>\n              <Button type=\"submit\">Save changes</Button>\n            </CardFooter>\n          </form>\n        </Card>\n      </div>\n    </main>\n  );\n}\n"
+    }
+  ]
+}

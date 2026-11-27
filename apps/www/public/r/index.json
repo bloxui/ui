@@ -1476,6 +1476,59 @@
       ]
     },
     {
+      "name": "block-forgot-password",
+      "type": "block",
+      "title": "Forgot password",
+      "description": "A password reset form with email validation and a clear confirmation state.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "alert",
+        "button",
+        "card",
+        "field",
+        "input"
+      ],
+      "files": [
+        "blocks/forgot-password.tsx"
+      ]
+    },
+    {
+      "name": "block-hero-section",
+      "type": "block",
+      "title": "Hero section",
+      "description": "A responsive marketing hero with a prominent message and clear actions.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "badge",
+        "button"
+      ],
+      "files": [
+        "blocks/hero-section.tsx"
+      ]
+    },
+    {
+      "name": "block-kanban-board",
+      "type": "block",
+      "title": "Kanban board",
+      "description": "A sprint board with keyboard-accessible cards you can move between columns.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "avatar",
+        "badge",
+        "button",
+        "card",
+        "kanban"
+      ],
+      "files": [
+        "blocks/kanban-board.tsx"
+      ]
+    },
+    {
       "name": "block-login",
       "type": "block",
       "title": "Login",
@@ -1508,6 +1561,62 @@
       ],
       "files": [
         "blocks/not-found.tsx"
+      ]
+    },
+    {
+      "name": "block-otp-verify",
+      "type": "block",
+      "title": "OTP verification",
+      "description": "A six-digit email verification step with paste, autofill and resend affordances.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "button",
+        "card",
+        "field",
+        "input-otp"
+      ],
+      "files": [
+        "blocks/otp-verify.tsx"
+      ]
+    },
+    {
+      "name": "block-pricing",
+      "type": "block",
+      "title": "Pricing",
+      "description": "Three responsive pricing tiers with monthly and yearly billing options.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "badge",
+        "button",
+        "card",
+        "toggle"
+      ],
+      "files": [
+        "blocks/pricing.tsx"
+      ]
+    },
+    {
+      "name": "block-profile",
+      "type": "block",
+      "title": "Profile",
+      "description": "An editable profile page for personal details, bio and account identity.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "card",
+        "field",
+        "input",
+        "textarea"
+      ],
+      "files": [
+        "blocks/profile.tsx"
       ]
     },
     {

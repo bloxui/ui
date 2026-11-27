@@ -1,0 +1,21 @@
+{
+  "name": "block-otp-verify",
+  "type": "block",
+  "title": "OTP verification",
+  "description": "A six-digit email verification step with paste, autofill and resend affordances.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [
+    "icons",
+    "button",
+    "card",
+    "field",
+    "input-otp"
+  ],
+  "files": [
+    {
+      "path": "blocks/otp-verify.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { Button } from \"~ui/button\";\nimport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from \"~ui/card\";\nimport { Field } from \"~ui/field\";\nimport { InputOTP } from \"~ui/input-otp\";\nimport { MailIcon } from \"~lib/icons\";\n\ntype Message = { tone: \"success\" | \"danger\" | \"neutral\"; text: string };\nconst messageColor = { success: \"text-success-text\", danger: \"text-danger-text\", neutral: \"text-muted\" };\n\nexport interface OTPVerifyBlockProps {\n  email?: string;\n  onVerify?: (code: string) => void | Promise<void>;\n  onResend?: () => void | Promise<void>;\n}\n\n/** A six-digit email verification step with paste, autofill and resend affordances. */\nexport function OTPVerifyBlock({ email = \"ada@example.com\", onVerify, onResend }: OTPVerifyBlockProps) {\n  const [code, setCode] = React.useState(\"\");\n  const [message, setMessage] = React.useState<Message | null>(null);\n  const [pending, setPending] = React.useState(false);\n\n  async function verify(event: React.FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (code.length !== 6) return setMessage({ tone: \"danger\", text: \"Enter all six digits to continue.\" });\n    setPending(true);\n    setMessage(null);\n    try {\n      await onVerify?.(code);\n      setMessage({ tone: \"success\", text: \"Code verified. You’re all set.\" });\n    } catch {\n      setMessage({ tone: \"danger\", text: \"That code could not be verified. Try again.\" });\n    } finally {\n      setPending(false);\n    }\n  }\n\n  async function resend() {\n    try {\n      await onResend?.();\n      setMessage({ tone: \"neutral\", text: \"A new code has been sent.\" });\n    } catch {\n      setMessage({ tone: \"danger\", text: \"Could not send a new code. Try again.\" });\n    }\n  }\n\n  return (\n    <main className=\"flex min-h-dvh items-center justify-center bg-sunken p-4\">\n      <Card variant=\"raised\" className=\"w-full max-w-md\">\n        <CardHeader className=\"text-center\">\n          <div className=\"mx-auto mb-2 flex size-12 items-center justify-center rounded-xl bg-brand-soft text-brand-text\" aria-hidden=\"true\"><MailIcon className=\"size-6\" /></div>\n          <CardTitle as=\"h1\" className=\"text-2xl\">Check your email</CardTitle>\n          <CardDescription>We sent a six-digit verification code to <strong className=\"text-fg\">{email}</strong>.</CardDescription>\n        </CardHeader>\n        <form onSubmit={verify}>\n          <CardContent className=\"grid justify-items-center gap-4\">\n            <Field label=\"Verification code\" hint=\"You can paste the complete code here.\">\n              <InputOTP length={6} value={code} onChange={setCode} aria-label=\"Six-digit verification code\" />\n            </Field>\n            <p aria-live=\"polite\" className={`min-h-5 text-center text-sm ${messageColor[message?.tone ?? \"neutral\"]}`}>{message?.text}</p>\n          </CardContent>\n          <CardFooter className=\"flex-col items-stretch gap-4\">\n            <Button type=\"submit\" loading={pending} fullWidth>Verify email</Button>\n            <p className=\"text-center text-sm text-muted\">Didn’t receive a code? <button type=\"button\" onClick={() => void resend()} className=\"font-medium text-brand-text hover:underline\">Resend code</button></p>\n          </CardFooter>\n        </form>\n      </Card>\n    </main>\n  );\n}\n"
+    }
+  ]
+}

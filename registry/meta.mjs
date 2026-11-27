@@ -107,6 +107,12 @@ export const blocks = {
   "not-found": { title: "404 page", description: "A not-found page with a way back and a few useful links.", category: "Blocks" },
   "error-page": { title: "Error page", description: "An error page for any status code, with retry and a support reference.", category: "Blocks" },
   dashboard: { title: "Dashboard", description: "An app shell with a sidebar, stat cards, a chart and an orders table.", category: "Blocks" },
+  "forgot-password": { title: "Forgot password", description: "A password reset form with email validation and a clear confirmation state.", category: "Blocks" },
+  "otp-verify": { title: "OTP verification", description: "A six-digit email verification step with paste, autofill and resend affordances.", category: "Blocks" },
+  pricing: { title: "Pricing", description: "Three responsive pricing tiers with monthly and yearly billing options.", category: "Blocks" },
+  "hero-section": { title: "Hero section", description: "A responsive marketing hero with a prominent message and clear actions.", category: "Blocks" },
+  "kanban-board": { title: "Kanban board", description: "A sprint board with keyboard-accessible cards you can move between columns.", category: "Blocks" },
+  profile: { title: "Profile", description: "An editable profile page for personal details, bio and account identity.", category: "Blocks" },
 };
 
 /** Shared helpers that components import. Installed automatically when a component needs them. */
