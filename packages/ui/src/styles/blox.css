@@ -195,6 +195,11 @@
   .dark {
     color-scheme: dark;
   }
+  /* Tailwind v4 leaves buttons with the default arrow; show the hand on anything clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
   body {
     background-color: var(--bx-bg);
     color: var(--bx-fg);
