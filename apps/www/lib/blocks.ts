@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { AnalyticsBlock } from "@blox-ui/ui/blocks/analytics";
 import { DashboardBlock } from "@blox-ui/ui/blocks/dashboard";
 import { ErrorPageBlock } from "@blox-ui/ui/blocks/error-page";
 import { ForgotPasswordBlock } from "@blox-ui/ui/blocks/forgot-password";
@@ -49,6 +50,13 @@ export const blocks: Record<string, BlockEntry> = {
     category: "App",
     registryName: "block-dashboard",
     Component: DashboardBlock,
+  },
+  analytics: {
+    title: "Analytics",
+    description: "KPIs with sparklines, traffic by source, devices and top pages, for 7, 30 or 90 days.",
+    category: "App",
+    registryName: "block-analytics",
+    Component: AnalyticsBlock,
   },
   "not-found": {
     title: "404 page",

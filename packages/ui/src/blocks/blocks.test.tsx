@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { AnalyticsBlock } from "./analytics";
 import { DashboardBlock } from "./dashboard";
 import { ForgotPasswordBlock } from "./forgot-password";
 import { HeroSectionBlock } from "./hero-section";
@@ -306,5 +307,32 @@ describe("ProfileBlock", () => {
       location: "London, United Kingdom",
       bio: "Building thoughtful tools for creative teams.",
     });
+  });
+});
+
+describe("AnalyticsBlock", () => {
+  it("shows the KPIs and switches period", async () => {
+    const user = userEvent.setup();
+    const onRangeChange = vi.fn();
+    render(<AnalyticsBlock onRangeChange={onRangeChange} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Analytics" })).toBeInTheDocument();
+    expect(screen.getByText("Last 30 days")).toBeInTheDocument();
+    const metrics = screen.getByRole("region", { name: "Key metrics" });
+    expect(within(metrics).getByText("Visitors")).toBeInTheDocument();
+    expect(within(metrics).getByText("Conversion rate")).toBeInTheDocument();
+
+    const visitors = within(metrics).getByText("Visitors").closest('[data-slot="kpi-card"]')!;
+    const before = visitors.textContent;
+    await user.click(screen.getByRole("radio", { name: "7 days" }));
+    expect(onRangeChange).toHaveBeenCalledWith("7d");
+    expect(screen.getByText("Last 7 days")).toBeInTheDocument();
+    expect(visitors.textContent).not.toBe(before);
+  });
+
+  it("keeps a period selected when the current one is clicked again", async () => {
+    const user = userEvent.setup();
+    render(<AnalyticsBlock defaultRange="7d" />);
+    await user.click(screen.getByRole("radio", { name: "7 days" }));
+    expect(screen.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
   });
 });

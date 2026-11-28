@@ -1,0 +1,20 @@
+{
+  "name": "line-chart",
+  "type": "ui",
+  "title": "Line Chart",
+  "description": "Trends over time with dashed comparison lines, targets and a toggleable legend.",
+  "category": "Data",
+  "dependencies": {
+    "recharts": "^3.10.1"
+  },
+  "registryDependencies": [
+    "cn",
+    "chart"
+  ],
+  "files": [
+    {
+      "path": "ui/line-chart.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { Line, LineChart as RechartsLineChart } from \"recharts\";\nimport { cn } from \"~lib/cn\";\nimport {\n  ChartContainer,\n  ChartState,\n  cartesianFrame,\n  normalizeSeries,\n  seriesConfig,\n  useChartLegend,\n  usePrefersReducedMotion,\n  type CartesianChartProps,\n} from \"~ui/chart\";\n\nexport interface LineChartProps<Row extends Record<string, unknown>> extends CartesianChartProps<Row> {\n  /** Smooth curves never overshoot the data. */\n  curve?: \"smooth\" | \"linear\" | \"step\";\n  /** Mark every data point, not just the hovered one. */\n  showDots?: boolean;\n  /** Leave a gap where a value is missing, rather than joining across it. */\n  connectNulls?: boolean;\n}\n\nconst curves = { smooth: \"monotone\", linear: \"linear\", step: \"step\" } as const;\n\n/** Trends over time, one line per series. Mark a series dashed for last period or a forecast. */\nexport function LineChart<Row extends Record<string, unknown>>({\n  data,\n  x,\n  series,\n  curve = \"smooth\",\n  showDots = false,\n  connectNulls = false,\n  format,\n  xFormat,\n  locale,\n  currency,\n  height = 288,\n  showLegend,\n  showGrid = true,\n  showXAxis = true,\n  showYAxis = true,\n  yAxisWidth = \"auto\",\n  referenceLines,\n  loading = false,\n  emptyMessage = \"No data to show yet.\",\n  syncId,\n  animate = true,\n  \"aria-label\": ariaLabel,\n  className,\n}: LineChartProps<Row>) {\n  const items = React.useMemo(() => normalizeSeries(series), [series]);\n  const legend = useChartLegend();\n  const reducedMotion = usePrefersReducedMotion();\n\n  if (loading) return <ChartState height={height} loading />;\n  if (!data.length) return <ChartState height={height}>{emptyMessage}</ChartState>;\n\n  return (\n    <ChartContainer\n      config={seriesConfig(items)}\n      role=\"figure\"\n      aria-label={ariaLabel}\n      style={{ height }}\n      className={cn(\"aspect-auto\", className)}\n    >\n      <RechartsLineChart data={data as Row[]} syncId={syncId} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer>\n        {cartesianFrame({\n          legend,\n          x,\n          format,\n          xFormat,\n          locale,\n          currency,\n          showLegend: showLegend ?? items.length > 1,\n          showGrid,\n          showXAxis,\n          showYAxis,\n          yAxisWidth,\n          referenceLines,\n        })}\n        {items.map((item) => {\n          const color = `var(--color-${item.key})`;\n          return (\n            <Line\n              key={item.key}\n              dataKey={item.key}\n              name={item.key}\n              type={curves[curve]}\n              hide={legend.hidden.includes(item.key)}\n              stroke={color}\n              strokeWidth={item.dashed ? 1.75 : 2.25}\n              strokeOpacity={legend.opacity(item.key)}\n              strokeDasharray={item.dashed ? \"5 4\" : undefined}\n              connectNulls={connectNulls}\n              dot={showDots ? { r: 3, fill: color, strokeWidth: 0 } : false}\n              activeDot={{ r: 5, fill: color, stroke: \"var(--bx-surface)\", strokeWidth: 2 }}\n              isAnimationActive={animate && !reducedMotion}\n              animationDuration={600}\n            />\n          );\n        })}\n      </RechartsLineChart>\n    </ChartContainer>\n  );\n}\n"
+    }
+  ]
+}

@@ -90,6 +90,23 @@
       ]
     },
     {
+      "name": "area-chart",
+      "type": "ui",
+      "title": "Area Chart",
+      "description": "Values over time as filled areas: single, stacked or as shares, with hover and a toggleable legend.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/area-chart.tsx"
+      ]
+    },
+    {
       "name": "aspect-ratio",
       "type": "ui",
       "title": "Aspect Ratio",
@@ -135,6 +152,38 @@
       ],
       "files": [
         "ui/badge.tsx"
+      ]
+    },
+    {
+      "name": "bar-chart",
+      "type": "ui",
+      "title": "Bar Chart",
+      "description": "Columns or bars: grouped, stacked, as shares, or coloured by sign.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/bar-chart.tsx"
+      ]
+    },
+    {
+      "name": "bar-list",
+      "type": "ui",
+      "title": "Bar List",
+      "description": "A ranked list with a bar behind each row, such as top pages or countries.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "chart-format",
+        "cn"
+      ],
+      "files": [
+        "ui/bar-list.tsx"
       ]
     },
     {
@@ -266,6 +315,7 @@
         "recharts": "^3.10.1"
       },
       "registryDependencies": [
+        "chart-format",
         "cn"
       ],
       "files": [
@@ -339,6 +389,24 @@
       ],
       "files": [
         "ui/color-picker.tsx"
+      ]
+    },
+    {
+      "name": "combo-chart",
+      "type": "ui",
+      "title": "Combo Chart",
+      "description": "Bars and lines on one chart, with an optional second axis for a different unit.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "chart-format",
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/combo-chart.tsx"
       ]
     },
     {
@@ -466,6 +534,24 @@
       ],
       "files": [
         "ui/dialog.tsx"
+      ]
+    },
+    {
+      "name": "donut-chart",
+      "type": "ui",
+      "title": "Donut Chart",
+      "description": "Parts of a whole as a donut, pie or half ring, with a legend of values and shares.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "chart-format",
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/donut-chart.tsx"
       ]
     },
     {
@@ -602,6 +688,21 @@
       ]
     },
     {
+      "name": "gauge",
+      "type": "ui",
+      "title": "Gauge",
+      "description": "A half-circle meter for one value, with colour bands and an arc or needle.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "chart-format",
+        "cn"
+      ],
+      "files": [
+        "ui/gauge.tsx"
+      ]
+    },
+    {
       "name": "grid",
       "type": "ui",
       "title": "Grid",
@@ -733,6 +834,27 @@
       ]
     },
     {
+      "name": "kpi-card",
+      "type": "ui",
+      "title": "KPI Card",
+      "description": "A key number with its change, a sparkline and progress towards a goal.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "chart-format",
+        "cn",
+        "icons",
+        "tone",
+        "card",
+        "progress",
+        "skeleton",
+        "sparkline"
+      ],
+      "files": [
+        "ui/kpi-card.tsx"
+      ]
+    },
+    {
       "name": "label",
       "type": "ui",
       "title": "Label",
@@ -746,6 +868,23 @@
       ],
       "files": [
         "ui/label.tsx"
+      ]
+    },
+    {
+      "name": "line-chart",
+      "type": "ui",
+      "title": "Line Chart",
+      "description": "Trends over time with dashed comparison lines, targets and a toggleable legend.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/line-chart.tsx"
       ]
     },
     {
@@ -939,6 +1078,42 @@
       ]
     },
     {
+      "name": "radar-chart",
+      "type": "ui",
+      "title": "Radar Chart",
+      "description": "Compares a few series across several measures on a spider web.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "chart-format",
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/radar-chart.tsx"
+      ]
+    },
+    {
+      "name": "radial-chart",
+      "type": "ui",
+      "title": "Radial Chart",
+      "description": "Progress towards goals as rings or a half-ring gauge.",
+      "category": "Data",
+      "dependencies": {
+        "recharts": "^3.10.1"
+      },
+      "registryDependencies": [
+        "chart-format",
+        "cn",
+        "chart"
+      ],
+      "files": [
+        "ui/radial-chart.tsx"
+      ]
+    },
+    {
       "name": "radio-group",
       "type": "ui",
       "title": "Radio Group",
@@ -1018,6 +1193,21 @@
       ],
       "files": [
         "ui/scroll-area.tsx"
+      ]
+    },
+    {
+      "name": "segmented-bar",
+      "type": "ui",
+      "title": "Segmented Bar",
+      "description": "One bar split into parts, such as storage by file type, with an optional marker.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "chart-format",
+        "cn"
+      ],
+      "files": [
+        "ui/segmented-bar.tsx"
       ]
     },
     {
@@ -1135,6 +1325,21 @@
       ],
       "files": [
         "ui/space.tsx"
+      ]
+    },
+    {
+      "name": "sparkline",
+      "type": "ui",
+      "title": "Sparkline",
+      "description": "A small trend line, area or bar chart with hover values, for cards and tables.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "chart-format",
+        "cn"
+      ],
+      "files": [
+        "ui/sparkline.tsx"
       ]
     },
     {
@@ -1423,6 +1628,20 @@
       ]
     },
     {
+      "name": "uptime-tracker",
+      "type": "ui",
+      "title": "Uptime Tracker",
+      "description": "A row of status blocks per day or hour, with uptime and incident counts.",
+      "category": "Data",
+      "dependencies": {},
+      "registryDependencies": [
+        "cn"
+      ],
+      "files": [
+        "ui/uptime-tracker.tsx"
+      ]
+    },
+    {
       "name": "watermark",
       "type": "ui",
       "title": "Watermark",
@@ -1434,6 +1653,26 @@
       ],
       "files": [
         "ui/watermark.tsx"
+      ]
+    },
+    {
+      "name": "block-analytics",
+      "type": "block",
+      "title": "Analytics",
+      "description": "A web analytics overview: KPIs, traffic by source, devices and top pages for a chosen period.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "area-chart",
+        "bar-list",
+        "card",
+        "donut-chart",
+        "kpi-card",
+        "toggle"
+      ],
+      "files": [
+        "blocks/analytics.tsx"
       ]
     },
     {
@@ -1721,6 +1960,18 @@
       "registryDependencies": [],
       "files": [
         "lib/overlay.tsx"
+      ]
+    },
+    {
+      "name": "chart-format",
+      "type": "lib",
+      "title": "Chart format",
+      "description": "Number formats, palette colours and percent change for the charts.",
+      "category": "Lib",
+      "dependencies": {},
+      "registryDependencies": [],
+      "files": [
+        "lib/chart-format.ts"
       ]
     },
     {

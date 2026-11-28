@@ -21,6 +21,7 @@ const columns = [
     links: [
       { href: "/docs/components/button", label: "Components" },
       { href: "/blocks", label: "Blocks" },
+      { href: "/charts", label: "Charts" },
       { href: "/showcase", label: "Showcase" },
       { href: "/status", label: "Status pages" },
     ],

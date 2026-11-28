@@ -8,6 +8,7 @@ const links = [
   { href: "/docs", label: "Docs", match: (path: string) => path === "/docs" || /^\/docs\/(installation|cli)/.test(path) },
   { href: "/docs/components/button", label: "Components", match: (path: string) => path.startsWith("/docs/components") },
   { href: "/blocks", label: "Blocks", match: (path: string) => path.startsWith("/blocks") },
+  { href: "/charts", label: "Charts", match: (path: string) => path.startsWith("/charts") },
   { href: "/docs/theming", label: "Themes", match: (path: string) => path.startsWith("/docs/theming") },
   { href: "/showcase", label: "Showcase", match: (path: string) => path.startsWith("/showcase") },
 ];
