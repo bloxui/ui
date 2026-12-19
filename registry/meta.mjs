@@ -127,6 +127,17 @@ export const blocks = {
   "kanban-board": { title: "Kanban board", description: "A sprint board with keyboard-accessible cards you can move between columns.", category: "Blocks" },
   analytics: { title: "Analytics", description: "A web analytics overview: KPIs, traffic by source, devices and top pages for a chosen period.", category: "Blocks" },
   profile: { title: "Profile", description: "An editable profile page for personal details, bio and account identity.", category: "Blocks" },
+  navbar: { title: "Navbar", description: "A sticky site header with links, sign in and a main action, with a menu sheet on phones.", category: "Blocks" },
+  features: { title: "Features", description: "A grid of product features, each with an icon, a title and a short description.", category: "Blocks" },
+  "bento-grid": { title: "Bento grid", description: "Product highlights as tiles in two sizes, each with a small visual.", category: "Blocks" },
+  "logo-cloud": { title: "Logo cloud", description: "A row of customer logos under a short line of social proof.", category: "Blocks" },
+  testimonials: { title: "Testimonials", description: "Customer quotes with names, roles and star ratings in a flowing column layout.", category: "Blocks" },
+  stats: { title: "Stats", description: "A row of headline numbers, each with a label and a short note.", category: "Blocks" },
+  faq: { title: "FAQ", description: "Common questions in an accordion, next to a heading and a way to get in touch.", category: "Blocks" },
+  cta: { title: "Call to action", description: "A closing call to action on a brand-coloured panel, with one or two buttons.", category: "Blocks" },
+  footer: { title: "Footer", description: "A site footer with link columns, a newsletter signup, social links and a copyright line.", category: "Blocks" },
+  contact: { title: "Contact", description: "Ways to reach you next to a validated contact form with a sent state.", category: "Blocks" },
+  "blog-posts": { title: "Blog posts", description: "Post cards with a cover, category, date, reading time and author.", category: "Blocks" },
 };
 
 /** Shared helpers that components import. Installed automatically when a component needs them. */

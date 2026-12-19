@@ -1,0 +1,15 @@
+{
+  "name": "block-stats",
+  "type": "block",
+  "title": "Stats",
+  "description": "A row of headline numbers, each with a label and a short note.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "blocks/stats.tsx",
+      "content": "export interface Stat {\n  /** The figure, already formatted, e.g. \"4,000+\" or \"99.99%\". */\n  value: string;\n  label: string;\n  description?: string;\n}\n\nexport interface StatsBlockProps {\n  id?: string;\n  title?: string;\n  description?: string;\n  stats?: Stat[];\n}\n\nconst defaultStats: Stat[] = [\n  { value: \"4,000+\", label: \"Teams\", description: \"from startups to public companies\" },\n  { value: \"12B\", label: \"Events a month\", description: \"collected at the edge\" },\n  { value: \"99.99%\", label: \"Uptime\", description: \"over the last twelve months\" },\n  { value: \"< 1 s\", label: \"Query time\", description: \"for 95% of dashboards\" },\n];\n\n/** A row of headline numbers with a label and a short note each. */\nexport function StatsBlock({\n  id = \"stats\",\n  title = \"Numbers that speak for themselves\",\n  description = \"Built to handle the traffic of the biggest launches, and fast enough that nobody waits for a chart.\",\n  stats = defaultStats,\n}: StatsBlockProps) {\n  const headingId = `${id}-heading`;\n  return (\n    <section id={id} aria-labelledby={headingId} className=\"bg-bg px-4 py-20 sm:px-6\">\n      <div className=\"mx-auto max-w-6xl space-y-12\">\n        <header className=\"max-w-2xl space-y-3\">\n          <h2 id={headingId} className=\"text-3xl font-bold tracking-tight text-balance sm:text-4xl\">{title}</h2>\n          {description ? <p className=\"text-lg text-pretty text-muted\">{description}</p> : null}\n        </header>\n        <dl className=\"grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4\">\n          {stats.map((stat) => (\n            <div key={stat.label} className=\"flex flex-col gap-1 bg-surface p-6\">\n              <dt className=\"order-2 text-sm font-medium\">{stat.label}</dt>\n              <dd className=\"order-1 text-4xl font-bold tracking-tight text-brand-text\">{stat.value}</dd>\n              {stat.description ? <dd className=\"order-3 text-sm text-muted\">{stat.description}</dd> : null}\n            </div>\n          ))}\n        </dl>\n      </div>\n    </section>\n  );\n}\n"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { Badge } from "../components/badge";
 import { Button } from "../components/button";
 
@@ -5,8 +6,15 @@ export interface HeroSectionBlockProps {
   eyebrow?: string;
   title?: string;
   description?: string;
+  primaryLabel?: string;
   primaryHref?: string;
-  secondaryHref?: string;
+  secondaryLabel?: string;
+  /** Pass null to show only the main button. */
+  secondaryHref?: string | null;
+  /** A short line under the buttons. Pass an empty string to hide it. */
+  note?: string;
+  /** Shown beside the text, e.g. a product screenshot. Defaults to a sketch of an app window. */
+  visual?: React.ReactNode;
 }
 
 /** A responsive marketing hero with a clear primary action and product preview. */
@@ -14,8 +22,12 @@ export function HeroSectionBlock({
   eyebrow = "Introducing Blox UI",
   title = "Build interfaces that feel like you.",
   description = "A thoughtful set of accessible components and ready-made blocks to help you ship polished products faster.",
+  primaryLabel = "Get started",
   primaryHref = "#get-started",
+  secondaryLabel = "Explore components",
   secondaryHref = "#components",
+  note = "Free and open source · Built for React",
+  visual,
 }: HeroSectionBlockProps) {
   return (
     <section className="relative isolate overflow-hidden bg-bg px-6 py-20 sm:py-28 lg:py-32">
@@ -28,11 +40,12 @@ export function HeroSectionBlock({
             <p className="max-w-xl text-lg leading-8 text-muted">{description}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild size="lg"><a href={primaryHref}>Get started <span aria-hidden="true">→</span></a></Button>
-            <Button asChild size="lg" variant="outline" tone="neutral"><a href={secondaryHref}>Explore components</a></Button>
+            <Button asChild size="lg"><a href={primaryHref}>{primaryLabel} <span aria-hidden="true">→</span></a></Button>
+            {secondaryHref ? <Button asChild size="lg" variant="outline" tone="neutral"><a href={secondaryHref}>{secondaryLabel}</a></Button> : null}
           </div>
-          <p className="text-sm text-muted">Free and open source <span aria-hidden="true">·</span> Built for React</p>
+          {note ? <p className="text-sm text-muted">{note}</p> : null}
         </div>
+        {visual ? <div className="relative mx-auto w-full max-w-xl">{visual}</div> : (
         <div className="relative mx-auto w-full max-w-lg">
           <div aria-hidden="true" className="absolute -inset-4 rounded-[2rem] bg-brand-soft/70 blur-2xl" />
           <div className="relative rounded-2xl border border-border bg-surface p-3 shadow-raised sm:p-5">
@@ -52,6 +65,7 @@ export function HeroSectionBlock({
             </div>
           </div>
         </div>
+        )}
       </div>
     </section>
   );

@@ -12,6 +12,17 @@ import { PricingBlock } from "@blox-ui/ui/blocks/pricing";
 import { ProfileBlock } from "@blox-ui/ui/blocks/profile";
 import { SettingsBlock } from "@blox-ui/ui/blocks/settings";
 import { SignupBlock } from "@blox-ui/ui/blocks/signup";
+import { NavbarBlock } from "@blox-ui/ui/blocks/navbar";
+import { FeaturesBlock } from "@blox-ui/ui/blocks/features";
+import { BentoGridBlock } from "@blox-ui/ui/blocks/bento-grid";
+import { LogoCloudBlock } from "@blox-ui/ui/blocks/logo-cloud";
+import { TestimonialsBlock } from "@blox-ui/ui/blocks/testimonials";
+import { StatsBlock } from "@blox-ui/ui/blocks/stats";
+import { FaqBlock } from "@blox-ui/ui/blocks/faq";
+import { CtaBlock } from "@blox-ui/ui/blocks/cta";
+import { FooterBlock } from "@blox-ui/ui/blocks/footer";
+import { ContactBlock } from "@blox-ui/ui/blocks/contact";
+import { BlogPostsBlock } from "@blox-ui/ui/blocks/blog-posts";
 
 export interface BlockEntry {
   title: string;
@@ -113,5 +124,82 @@ export const blocks: Record<string, BlockEntry> = {
     category: "App",
     registryName: "block-profile",
     Component: ProfileBlock,
+  },
+  "navbar": {
+    title: "Navbar",
+    description: "A sticky site header with links, sign in and a main action, with a menu sheet on phones.",
+    category: "Marketing",
+    registryName: "block-navbar",
+    Component: NavbarBlock,
+  },
+  "features": {
+    title: "Features",
+    description: "A grid of product features, each with an icon, a title and a short description.",
+    category: "Marketing",
+    registryName: "block-features",
+    Component: FeaturesBlock,
+  },
+  "bento-grid": {
+    title: "Bento grid",
+    description: "Product highlights as tiles in two sizes, each with a small visual.",
+    category: "Marketing",
+    registryName: "block-bento-grid",
+    Component: BentoGridBlock,
+  },
+  "logo-cloud": {
+    title: "Logo cloud",
+    description: "A row of customer logos under a short line of social proof.",
+    category: "Marketing",
+    registryName: "block-logo-cloud",
+    Component: LogoCloudBlock,
+  },
+  "testimonials": {
+    title: "Testimonials",
+    description: "Customer quotes with names, roles and star ratings in a flowing column layout.",
+    category: "Marketing",
+    registryName: "block-testimonials",
+    Component: TestimonialsBlock,
+  },
+  "stats": {
+    title: "Stats",
+    description: "A row of headline numbers, each with a label and a short note.",
+    category: "Marketing",
+    registryName: "block-stats",
+    Component: StatsBlock,
+  },
+  "faq": {
+    title: "FAQ",
+    description: "Common questions in an accordion, next to a heading and a way to get in touch.",
+    category: "Marketing",
+    registryName: "block-faq",
+    Component: FaqBlock,
+  },
+  "cta": {
+    title: "Call to action",
+    description: "A closing call to action on a brand-coloured panel, with one or two buttons.",
+    category: "Marketing",
+    registryName: "block-cta",
+    Component: CtaBlock,
+  },
+  "footer": {
+    title: "Footer",
+    description: "A site footer with link columns, a newsletter signup, social links and a copyright line.",
+    category: "Marketing",
+    registryName: "block-footer",
+    Component: FooterBlock,
+  },
+  "contact": {
+    title: "Contact",
+    description: "Ways to reach you next to a validated contact form with a sent state.",
+    category: "Marketing",
+    registryName: "block-contact",
+    Component: ContactBlock,
+  },
+  "blog-posts": {
+    title: "Blog posts",
+    description: "Post cards with a cover, category, date, reading time and author.",
+    category: "Marketing",
+    registryName: "block-blog-posts",
+    Component: BlogPostsBlock,
   },
 };

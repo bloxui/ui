@@ -1,0 +1,15 @@
+{
+  "name": "block-logo-cloud",
+  "type": "block",
+  "title": "Logo cloud",
+  "description": "A row of customer logos under a short line of social proof.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "blocks/logo-cloud.tsx",
+      "content": "import * as React from \"react\";\n\nexport interface LogoCloudItem {\n  name: string;\n  /** Your own logo. Without one, the name is shown as a simple wordmark. */\n  logo?: React.ReactNode;\n  href?: string;\n}\n\nexport interface LogoCloudBlockProps {\n  title?: string;\n  logos?: LogoCloudItem[];\n}\n\nconst defaultLogos: LogoCloudItem[] = [\n  { name: \"Northwave\" },\n  { name: \"Kitefield\" },\n  { name: \"Halcyon\" },\n  { name: \"Bluefin\" },\n  { name: \"Quartzly\" },\n  { name: \"Emberline\" },\n];\n\n/** Simple marks for the placeholder wordmarks, so the row reads like real logos. */\nconst marks = [\n  <circle key=\"c\" cx=\"12\" cy=\"12\" r=\"8\" />,\n  <rect key=\"r\" x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\" />,\n  <path key=\"t\" d=\"M12 3l9 17H3z\" />,\n  <path key=\"h\" d=\"M12 2l8.7 5v10L12 22l-8.7-5V7z\" />,\n  <path key=\"d\" d=\"M12 2l10 10-10 10L2 12z\" />,\n  <path key=\"o\" d=\"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8\" fillRule=\"evenodd\" />,\n];\n\nfunction Wordmark({ name, index }: { name: string; index: number }) {\n  return (\n    <span className=\"inline-flex items-center gap-2 text-lg font-semibold tracking-tight\">\n      <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" className=\"size-6 fill-current\">\n        {marks[index % marks.length]}\n      </svg>\n      {name}\n    </span>\n  );\n}\n\n/** A row of customer logos under a short line of social proof. */\nexport function LogoCloudBlock({ title = \"Trusted by product teams at fast-growing companies\", logos = defaultLogos }: LogoCloudBlockProps) {\n  return (\n    <section aria-label=\"Customers\" className=\"bg-bg px-4 py-14 sm:px-6\">\n      <div className=\"mx-auto max-w-6xl space-y-8\">\n        <p className=\"text-center text-sm font-medium text-muted\">{title}</p>\n        <ul className=\"grid grid-cols-2 items-center justify-items-center gap-x-6 gap-y-8 text-muted sm:grid-cols-3 lg:grid-cols-6\">\n          {logos.map((item, index) => {\n            const content = item.logo ?? <Wordmark name={item.name} index={index} />;\n            return (\n              <li key={item.name} className=\"opacity-80 transition-opacity hover:opacity-100\">\n                {item.href ? (\n                  <a href={item.href} aria-label={item.name} className=\"block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring\">\n                    {content}\n                  </a>\n                ) : item.logo ? (\n                  <span role=\"img\" aria-label={item.name}>{content}</span>\n                ) : (\n                  content\n                )}\n              </li>\n            );\n          })}\n        </ul>\n      </div>\n    </section>\n  );\n}\n"
+    }
+  ]
+}

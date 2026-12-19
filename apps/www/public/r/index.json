@@ -1676,6 +1676,76 @@
       ]
     },
     {
+      "name": "block-bento-grid",
+      "type": "block",
+      "title": "Bento grid",
+      "description": "Product highlights as tiles in two sizes, each with a small visual.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "cn",
+        "icons",
+        "avatar",
+        "badge"
+      ],
+      "files": [
+        "blocks/bento-grid.tsx"
+      ]
+    },
+    {
+      "name": "block-blog-posts",
+      "type": "block",
+      "title": "Blog posts",
+      "description": "Post cards with a cover, category, date, reading time and author.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "avatar",
+        "badge",
+        "button"
+      ],
+      "files": [
+        "blocks/blog-posts.tsx"
+      ]
+    },
+    {
+      "name": "block-contact",
+      "type": "block",
+      "title": "Contact",
+      "description": "Ways to reach you next to a validated contact form with a sent state.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "alert",
+        "button",
+        "card",
+        "field",
+        "input",
+        "select",
+        "textarea"
+      ],
+      "files": [
+        "blocks/contact.tsx"
+      ]
+    },
+    {
+      "name": "block-cta",
+      "type": "block",
+      "title": "Call to action",
+      "description": "A closing call to action on a brand-coloured panel, with one or two buttons.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "button"
+      ],
+      "files": [
+        "blocks/cta.tsx"
+      ]
+    },
+    {
       "name": "block-dashboard",
       "type": "block",
       "title": "Dashboard",
@@ -1712,6 +1782,50 @@
       ],
       "files": [
         "blocks/error-page.tsx"
+      ]
+    },
+    {
+      "name": "block-faq",
+      "type": "block",
+      "title": "FAQ",
+      "description": "Common questions in an accordion, next to a heading and a way to get in touch.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "accordion"
+      ],
+      "files": [
+        "blocks/faq.tsx"
+      ]
+    },
+    {
+      "name": "block-features",
+      "type": "block",
+      "title": "Features",
+      "description": "A grid of product features, each with an icon, a title and a short description.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "badge"
+      ],
+      "files": [
+        "blocks/features.tsx"
+      ]
+    },
+    {
+      "name": "block-footer",
+      "type": "block",
+      "title": "Footer",
+      "description": "A site footer with link columns, a newsletter signup, social links and a copyright line.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "button",
+        "input"
+      ],
+      "files": [
+        "blocks/footer.tsx"
       ]
     },
     {
@@ -1785,6 +1899,35 @@
       ],
       "files": [
         "blocks/login.tsx"
+      ]
+    },
+    {
+      "name": "block-logo-cloud",
+      "type": "block",
+      "title": "Logo cloud",
+      "description": "A row of customer logos under a short line of social proof.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [],
+      "files": [
+        "blocks/logo-cloud.tsx"
+      ]
+    },
+    {
+      "name": "block-navbar",
+      "type": "block",
+      "title": "Navbar",
+      "description": "A sticky site header with links, sign in and a main action, with a menu sheet on phones.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "cn",
+        "icons",
+        "button",
+        "sheet"
+      ],
+      "files": [
+        "blocks/navbar.tsx"
       ]
     },
     {
@@ -1897,6 +2040,34 @@
       ],
       "files": [
         "blocks/signup.tsx"
+      ]
+    },
+    {
+      "name": "block-stats",
+      "type": "block",
+      "title": "Stats",
+      "description": "A row of headline numbers, each with a label and a short note.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [],
+      "files": [
+        "blocks/stats.tsx"
+      ]
+    },
+    {
+      "name": "block-testimonials",
+      "type": "block",
+      "title": "Testimonials",
+      "description": "Customer quotes with names, roles and star ratings in a flowing column layout.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "icons",
+        "avatar",
+        "badge"
+      ],
+      "files": [
+        "blocks/testimonials.tsx"
       ]
     },
     {
