@@ -1,5 +1,11 @@
 # @bloxui/mcp
 
+## 0.0.2
+
+### Patch Changes
+
+- The server instructions now tell AI tools how to bring components a project already has up to date with `blox diff` and `blox update`.
+
 ## 0.0.1
 
 ### Patch Changes
