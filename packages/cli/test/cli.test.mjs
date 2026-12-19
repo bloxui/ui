@@ -145,6 +145,29 @@ describe("blox in a Next.js project with src/ and an @ alias", () => {
     assert.doesNotMatch(await readFile(path, "utf8"), /my change/);
   });
 
+  test("a landing site brings its blocks with it", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    await rm(join(scratchRoot, "my-site"), { recursive: true, force: true });
+    const { code, output } = blox(scratchRoot, "create", "my-site", "--template", "landing");
+    assert.equal(code, 0, output);
+    const app = join(scratchRoot, "my-site");
+    for (const file of [
+      "app/(site)/page.tsx",
+      "app/(site)/blog/[slug]/page.tsx",
+      "lib/content.tsx",
+      "components/blocks/navbar.tsx",
+      "components/blocks/pricing.tsx",
+      "components/blocks/contact.tsx",
+      "components/ui/accordion.tsx",
+      "lib/icons.tsx",
+    ]) {
+      assert.ok(existsSync(join(app, file)), `${file} exists`);
+    }
+    const page = await readFile(join(app, "app/(site)/page.tsx"), "utf8");
+    assert.match(page, /from "@\/components\/blocks\/hero-section"/);
+    assert.match(await readFile(join(app, "components/blocks/navbar.tsx"), "utf8"), /from "@\/components\/ui\/sheet"/);
+  });
+
   test("--dry-run writes nothing", () => {
     const { code, output } = blox(cwd, "add", "calendar", "--dry-run");
     assert.equal(code, 0, output);
@@ -377,8 +400,8 @@ describe("blox create", () => {
     await mkdir(join(scratchRoot, "taken"), { recursive: true });
     await writeFile(join(scratchRoot, "taken/notes.txt"), "mine");
     assert.match(blox(scratchRoot, "create").output, /Name the folder/);
-    assert.match(blox(scratchRoot, "create", "x").output, /Choose a template with --template: dashboard/);
-    assert.match(blox(scratchRoot, "create", "x", "--template", "blog").output, /no "blog" template\. Choose one of: dashboard/);
+    assert.match(blox(scratchRoot, "create", "x").output, /Choose a template with --template: dashboard, landing/);
+    assert.match(blox(scratchRoot, "create", "x", "--template", "blog").output, /no "blog" template\. Choose one of: dashboard, landing/);
     assert.match(blox(scratchRoot, "create", "taken", "--template", "dashboard").output, /taken already exists and is not empty/);
     assert.equal(await readFile(join(scratchRoot, "taken/notes.txt"), "utf8"), "mine");
   });

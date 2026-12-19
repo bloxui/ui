@@ -36,6 +36,12 @@ export interface Template {
   pages: TemplatePage[];
   /** The Blox UI components it uses, by registry name. */
   components: string[];
+  /** The blocks it uses, by name without "block-", e.g. "navbar". */
+  blocks: string[];
+  /** The file to open first, e.g. "app/(site)/page.tsx". */
+  entryFile: string;
+  /** Where its sample data or copy lives, e.g. "lib/data.ts". */
+  dataFile?: string;
 }
 
 const readItem = (name: string): RegistryItem => JSON.parse(readFileSync(join(registryDir, `${name}.json`), "utf8"));
@@ -45,13 +51,20 @@ export function getTemplates(): Template[] {
   const index = JSON.parse(readFileSync(join(registryDir, "index.json"), "utf8")) as { items: RegistryItem[] };
   return index.items
     .filter((item) => item.type === "template")
-    .map((item) => ({
-      name: item.name.replace(/^template-/, ""),
-      title: item.title ?? item.name,
-      description: item.description ?? "",
-      pages: item.pages ?? [],
-      components: item.registryDependencies.filter((name) => readItem(name).type === "ui"),
-    }));
+    .map((item) => {
+      const paths = readItem(item.name).files.map((file) => file.path);
+      return {
+        name: item.name.replace(/^template-/, ""),
+        title: item.title ?? item.name,
+        description: item.description ?? "",
+        pages: item.pages ?? [],
+        components: item.registryDependencies.filter((name) => readItem(name).type === "ui"),
+        blocks: item.registryDependencies.filter((name) => name.startsWith("block-")).map((name) => name.slice("block-".length)),
+        // The home page: app/page.tsx, or the one inside a route group like app/(site)/page.tsx.
+        entryFile: paths.find((path) => /^app\/(\([^/]+\)\/)?page\.tsx$/.test(path)) ?? "app/layout.tsx",
+        dataFile: paths.find((path) => /^lib\/(data|content)\.tsx?$/.test(path)),
+      };
+    });
 }
 
 export function getTemplate(name: string): Template | undefined {

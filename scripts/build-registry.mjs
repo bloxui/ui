@@ -79,7 +79,11 @@ async function buildTemplate(name, meta, componentNames) {
     for (const specifier of findImports(content)) {
       const ui = specifier.match(/^@\/components\/ui\/([\w-]+)$/);
       const lib = specifier.match(/^@\/lib\/([\w-]+)$/);
-      if (ui) {
+      const block = specifier.match(/^@\/components\/blocks\/([\w-]+)$/);
+      if (block) {
+        if (!blockMeta[block[1]]) throw new RegistryError(`templates/${name}/${path} imports "${specifier}", which is not a block.`);
+        needs.add(`block-${block[1]}`);
+      } else if (ui) {
         if (!componentNames.has(ui[1])) throw new RegistryError(`templates/${name}/${path} imports "${specifier}", which is not a component.`);
         needs.add(ui[1]);
       } else if (lib) {

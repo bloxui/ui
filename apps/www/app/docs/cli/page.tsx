@@ -18,6 +18,7 @@ npx @bloxui/cli add --all`,
   theme: `npx @bloxui/cli theme "https://bloxui-kit.vercel.app/themes?hue=150&gray=stone"
 npx @bloxui/cli init --theme "<link>"`,
   create: `npx @bloxui/cli create my-app --template dashboard
+npx @bloxui/cli create my-site --template landing
 npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
   config: `{
   "registry": "https://bloxui-kit.vercel.app/r",

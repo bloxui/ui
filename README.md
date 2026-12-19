@@ -57,7 +57,7 @@ Starting from scratch? Create a Next.js app with Tailwind first (`npx create-nex
 | **Feedback** | Alert, Toast, Progress, Skeleton, Spinner, Empty, Result (any HTTP status), Watermark |
 | **Display and layout** | Card, Badge, Avatar, Image, QR Code, Carousel, Typography, Scroll Area, Resizable, Flex, Grid, Theme Provider |
 | **AI** | Chat: messages, typing indicator, suggestions and a prompt input |
-| **Blocks** | Login, Sign-up, Settings, Dashboard, 404 page, error page |
+| **Blocks** | Login, Sign-up, Settings, Dashboard, 404 page, error page, plus marketing sections: navbar, hero, features, bento grid, logo cloud, testimonials, stats, pricing, FAQ, CTA, footer, contact, blog posts |
 
 Browse them all with live previews at **[bloxui-kit.vercel.app](https://bloxui-kit.vercel.app/docs/components/button)**, or list them in your terminal:
 
@@ -65,7 +65,7 @@ Browse them all with live previews at **[bloxui-kit.vercel.app](https://bloxui-k
 npx @bloxui/cli list
 ```
 
-Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` makes a whole Next.js admin app with Blox UI, ready to run. See the [templates](https://bloxui-kit.vercel.app/templates).
+Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` makes a whole Next.js admin app, and `--template landing` a SaaS marketing site, ready to run. See the [templates](https://bloxui-kit.vercel.app/templates).
 
 ## Why Blox UI
 

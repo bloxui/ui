@@ -182,4 +182,16 @@ export const templates = {
       { title: "Settings", path: "/settings", description: "Profile form, notification switches, light or dark appearance and a confirmed delete." },
     ],
   },
+  landing: {
+    title: "SaaS landing site",
+    description: "A Next.js marketing site for a software product: a home page with a live product preview, features, testimonials and FAQ, plus pricing, a blog and a contact page.",
+    category: "Templates",
+    pages: [
+      { title: "Home", path: "/", description: "Hero with a live product preview, logo cloud, features, bento grid, stats, testimonials, FAQ and a call to action." },
+      { title: "Pricing", path: "/pricing", description: "Three plans with a monthly or yearly switch, pricing questions and a call to action." },
+      { title: "Blog", path: "/blog", description: "Post cards with a cover, category, date, reading time and author." },
+      { title: "Blog post", path: "/blog/how-we-cut-onboarding-drop-off", description: "An article page with its author and date, and more posts to read after it." },
+      { title: "Contact", path: "/contact", description: "Contact details next to a validated form, with the plan chosen on the pricing page filled in." },
+    ],
+  },
 };

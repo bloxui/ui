@@ -8,6 +8,7 @@ Requires Node 18.17 or later, React 18 or 19, and Tailwind CSS v4.
 
 ```bash
 npx @bloxui/cli create my-app --template dashboard
+npx @bloxui/cli create my-site --template landing
 npx @bloxui/cli create my-app --template dashboard --theme "<theme builder link>"
 ```
 

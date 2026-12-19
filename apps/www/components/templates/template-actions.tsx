@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/docs/copy-button";
 import { StackBlitzIcon } from "@/components/docs/brand-icons";
 
 /** The create command to copy, and a button that opens the whole app in StackBlitz. */
-export function TemplateActions({ name, title }: { name: string; title: string }) {
+export function TemplateActions({ name, title, openFile }: { name: string; title: string; openFile: string }) {
   const [loading, setLoading] = React.useState(false);
   const command = `npx @bloxui/cli create my-app --template ${name}`;
 
@@ -17,7 +17,7 @@ export function TemplateActions({ name, title }: { name: string; title: string }
       const files = (await fetch(`/templates/${name}/files`).then((response) => response.json())) as Record<string, string>;
       sdk.openProject(
         { title: `${title} - Blox UI`, description: `The ${title} template from Blox UI`, template: "node", files },
-        { openFile: "app/(dashboard)/page.tsx", newWindow: true },
+        { openFile, newWindow: true },
       );
     } finally {
       setLoading(false);

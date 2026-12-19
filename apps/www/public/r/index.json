@@ -2272,6 +2272,89 @@
         "postcss.config.mjs",
         "tsconfig.json"
       ]
+    },
+    {
+      "name": "template-landing",
+      "type": "template",
+      "title": "SaaS landing site",
+      "description": "A Next.js marketing site for a software product: a home page with a live product preview, features, testimonials and FAQ, plus pricing, a blog and a contact page.",
+      "category": "Templates",
+      "pages": [
+        {
+          "title": "Home",
+          "path": "/",
+          "description": "Hero with a live product preview, logo cloud, features, bento grid, stats, testimonials, FAQ and a call to action."
+        },
+        {
+          "title": "Pricing",
+          "path": "/pricing",
+          "description": "Three plans with a monthly or yearly switch, pricing questions and a call to action."
+        },
+        {
+          "title": "Blog",
+          "path": "/blog",
+          "description": "Post cards with a cover, category, date, reading time and author."
+        },
+        {
+          "title": "Blog post",
+          "path": "/blog/how-we-cut-onboarding-drop-off",
+          "description": "An article page with its author and date, and more posts to read after it."
+        },
+        {
+          "title": "Contact",
+          "path": "/contact",
+          "description": "Contact details next to a validated form, with the plan chosen on the pricing page filled in."
+        }
+      ],
+      "dependencies": {},
+      "registryDependencies": [
+        "area-chart",
+        "avatar",
+        "badge",
+        "bar-list",
+        "block-bento-grid",
+        "block-blog-posts",
+        "block-contact",
+        "block-cta",
+        "block-faq",
+        "block-features",
+        "block-footer",
+        "block-hero-section",
+        "block-logo-cloud",
+        "block-navbar",
+        "block-pricing",
+        "block-stats",
+        "block-testimonials",
+        "button",
+        "card",
+        "empty",
+        "kpi-card",
+        "theme-provider",
+        "theme-script"
+      ],
+      "files": [
+        ".gitignore",
+        "README.md",
+        "app/(site)/blog/[slug]/page.tsx",
+        "app/(site)/blog/page.tsx",
+        "app/(site)/contact/page.tsx",
+        "app/(site)/layout.tsx",
+        "app/(site)/page.tsx",
+        "app/(site)/pricing/page.tsx",
+        "app/globals.css",
+        "app/layout.tsx",
+        "app/not-found.tsx",
+        "components/contact-form.tsx",
+        "components/pricing-plans.tsx",
+        "components/product-preview.tsx",
+        "components/site-footer.tsx",
+        "components/site-header.tsx",
+        "lib/content.tsx",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "tsconfig.json"
+      ]
     }
   ]
 }

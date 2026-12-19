@@ -49,6 +49,7 @@ export default function TemplatesPage() {
                     <div className="flex flex-wrap gap-2">
                       <Badge size="sm">Next.js</Badge>
                       <Badge size="sm">{template.pages.length} pages</Badge>
+                      {template.blocks.length ? <Badge size="sm">{template.blocks.length} blocks</Badge> : null}
                       <Badge size="sm">{template.components.length} components</Badge>
                     </div>
                   </CardHeader>
