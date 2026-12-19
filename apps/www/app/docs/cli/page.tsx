@@ -17,6 +17,8 @@ npx @bloxui/cli add --all`,
   list: "npx @bloxui/cli list",
   theme: `npx @bloxui/cli theme "https://bloxui-kit.vercel.app/themes?hue=150&gray=stone"
 npx @bloxui/cli init --theme "<link>"`,
+  create: `npx @bloxui/cli create my-app --template dashboard
+npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
   config: `{
   "registry": "https://bloxui-kit.vercel.app/r",
   "aliases": { "ui": "@/components/ui", "lib": "@/lib", "blocks": "@/components/blocks" },
@@ -30,7 +32,8 @@ const options = [
   ["--dry-run", "Show what would change without writing anything."],
   ["--no-install", "Skip installing packages and print the command instead."],
   ["--force", "init: recreate blox.json."],
-  ["--theme <link>", "init: also use a theme from the theme builder."],
+  ["--theme <link>", "init, create: also use a theme from the theme builder."],
+  ["--template <name>", "create: the template to start from."],
   ["--registry <url>", "Use another registry, a URL or a local folder."],
   ["--cwd <path>", "Run in another folder."],
 ] as const;
@@ -41,6 +44,7 @@ export default async function CliPage() {
     add: await highlight(snippets.add, "bash"),
     list: await highlight(snippets.list, "bash"),
     theme: await highlight(snippets.theme, "bash"),
+    create: await highlight(snippets.create, "bash"),
     config: await highlight(snippets.config, "json"),
   };
 
@@ -89,6 +93,20 @@ export default async function CliPage() {
           : copy its link and pass it in quotes. The theme goes in <Code>blox-theme.css</Code> next to{" "}
           <Code>blox.css</Code>, imported right after it so it overrides the defaults. Running it again with another
           link replaces the theme.
+        </P>
+      </Section>
+
+      <Section>
+        <H2 id="create">create</H2>
+        <CodeBlock html={html.create} code={snippets.create} />
+        <P>
+          Starts a new Next.js app in the folder you name, from one of the{" "}
+          <Link href="/templates" className="font-medium text-brand-text underline-offset-4 hover:underline">
+            templates
+          </Link>
+          . Every page, component and helper is a file in your project, the packages go in <Code>package.json</Code> and
+          are installed for you, and a <Code>blox.json</Code> is written so <Code>add</Code> keeps working. The folder
+          must be new or empty.
         </P>
       </Section>
 

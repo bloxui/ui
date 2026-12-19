@@ -9,6 +9,7 @@ const links = [
   { href: "/docs/components/button", label: "Components", match: (path: string) => path.startsWith("/docs/components") },
   { href: "/blocks", label: "Blocks", match: (path: string) => path.startsWith("/blocks") },
   { href: "/charts", label: "Charts", match: (path: string) => path.startsWith("/charts") },
+  { href: "/templates", label: "Templates", match: (path: string) => path.startsWith("/templates") },
   { href: "/themes", label: "Themes", match: (path: string) => path.startsWith("/themes") },
   { href: "/showcase", label: "Showcase", match: (path: string) => path.startsWith("/showcase") },
 ];

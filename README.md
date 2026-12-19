@@ -65,13 +65,15 @@ Browse them all with live previews at **[bloxui-kit.vercel.app](https://bloxui-k
 npx @bloxui/cli list
 ```
 
+Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` makes a whole Next.js admin app with Blox UI, ready to run. See the [templates](https://bloxui-kit.vercel.app/templates).
+
 ## Why Blox UI
 
 - **One colour model everywhere.** Every component takes the same five tones (`brand`, `neutral`, `success`, `warning`, `danger`), so a soft danger button, badge and alert always match.
 - **Forms that wire themselves.** Wrap any control in `Field` and its label, hint, error message and ARIA attributes are connected for you.
 - **Less to assemble.** Pagination works out its own page list, Combobox and Data Table take data instead of markup, Tooltip is a single element.
 - **Accessible by default.** Keyboard support, focus handling and screen reader names are built in and covered by tests. Kanban cards even move by keyboard and touch.
-- **Your theme in one place.** Change any `--bx-*` CSS variable and every component follows. Light and dark modes are built in, and the [theme builder](https://bloxui-kit.vercel.app/docs/theming) generates the CSS for you.
+- **Your theme in one place.** Change any `--bx-*` CSS variable and every component follows. Light and dark modes are built in, and the [theme builder](https://bloxui-kit.vercel.app/themes) generates the CSS for you.
 - **Works with your layout.** The CLI detects your `src` folder and `@/` import alias, and writes relative imports if you have no alias.
 
 ## CLI reference
@@ -83,6 +85,7 @@ npx @bloxui/cli list
 | `npx @bloxui/cli add --all` | Add every component |
 | `npx @bloxui/cli list` | Show everything available |
 | `npx @bloxui/cli theme "<link>"` | Use a theme from the [theme builder](https://bloxui-kit.vercel.app/themes) |
+| `npx @bloxui/cli create my-app --template dashboard` | Start a new Next.js app from a [template](https://bloxui-kit.vercel.app/templates) |
 
 Useful options: `--dry-run` to preview changes, `--overwrite` to replace files you already have, `--no-install` to skip installing packages. A file you have changed is never overwritten without `--overwrite`. See the [CLI guide](https://bloxui-kit.vercel.app/docs/cli) for everything else.
 
