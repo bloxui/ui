@@ -7,15 +7,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import {
+  brandFromHex,
+  brandHex,
   brandTokens,
   contrastChecks,
   contrastRatio,
   DEFAULT_THEME,
   grayTokens,
+  hexToOklch,
+  oklchToHex,
   parseTheme,
+  randomTheme,
   shadowTokens,
   themeCss,
   themeQuery,
+  THEME_PRESETS,
   themeTokens,
 } from "../lib/theme.ts";
 
@@ -114,6 +120,47 @@ describe("share links", () => {
     assert.equal(parseTheme(new URLSearchParams("hue=360")).hue, 0);
     assert.equal(parseTheme(new URLSearchParams("hue=-20")).hue, 0);
     assert.equal(parseTheme(new URLSearchParams("hue=")).hue, DEFAULT_THEME.hue);
+  });
+});
+
+describe("hex colours", () => {
+  test("convert both ways, matching known values", () => {
+    assert.equal(oklchToHex("oklch(1 0 0)"), "#ffffff");
+    assert.equal(oklchToHex("oklch(0.5658 0 0)"), "#767676");
+    // CSS Color 4 gives pure red as oklch(0.628 0.2577 29.23).
+    const red = hexToOklch("#f00");
+    assert.deepEqual([red.l, red.c, red.h].map((value) => Number(value.toFixed(3))), [0.628, 0.258, 29.234]);
+    assert.equal(hexToOklch("nope"), null);
+    assert.equal(hexToOklch("#12345"), null);
+  });
+
+  test("brandFromHex matches the nearest hue and strength", () => {
+    assert.deepEqual(brandFromHex(brandHex(DEFAULT_THEME)), { hue: 275, chroma: 0.22 });
+    assert.deepEqual(brandFromHex("#16a34a"), { hue: 149, chroma: 0.17 });
+    // Stronger than the slider allows, so clamped.
+    assert.equal(brandFromHex("#00ff00").chroma, 0.26);
+    // A gray keeps the hue it is given and takes the weakest strength.
+    assert.deepEqual(brandFromHex("#ffffff", 150), { hue: 150, chroma: 0.04 });
+    assert.equal(brandFromHex("blue"), null);
+  });
+});
+
+describe("starting points", () => {
+  test("every preset is a valid theme that survives a share link", () => {
+    for (const { name, theme } of THEME_PRESETS) {
+      assert.deepEqual(parseTheme(new URLSearchParams(themeQuery(theme))), theme, name);
+    }
+    assert.equal(new Set(THEME_PRESETS.map(({ name }) => name)).size, THEME_PRESETS.length);
+  });
+
+  test("randomTheme stays within every control's range", () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let run = 0; run < 500; run += 1) {
+      const theme = randomTheme(random);
+      assert.deepEqual(parseTheme(new URLSearchParams(themeQuery(theme))), theme, JSON.stringify(theme));
+      assert.ok(theme.chroma >= 0.1 && theme.font !== "mono");
+    }
   });
 });
 

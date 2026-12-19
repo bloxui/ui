@@ -269,11 +269,10 @@ function oklchToLinearSrgb(l: number, c: number, h: number): [number, number, nu
 const inGamut = (rgb: number[]) => rgb.every((channel) => channel >= -1e-4 && channel <= 1 + 1e-4);
 
 /**
- * WCAG relative luminance of an OKLCH colour as a screen shows it. Colours outside sRGB are
- * brought in by lowering chroma at the same lightness and hue, as browsers do.
+ * Linear sRGB of an OKLCH colour as a screen shows it. Colours outside sRGB are brought in by
+ * lowering chroma at the same lightness and hue, as browsers do.
  */
-export function luminance(value: string) {
-  const [l, c, h] = parseOklch(value);
+function displayedLinearSrgb(l: number, c: number, h: number): [number, number, number] {
   let rgb = oklchToLinearSrgb(l, c, h);
   if (!inGamut(rgb)) {
     let low = 0;
@@ -285,8 +284,90 @@ export function luminance(value: string) {
     }
     rgb = oklchToLinearSrgb(l, low, h);
   }
-  const [r, g, b] = rgb.map((channel) => clamp(channel, 0, 1)) as [number, number, number];
+  return rgb.map((channel) => clamp(channel, 0, 1)) as [number, number, number];
+}
+
+/** WCAG relative luminance of an OKLCH colour as a screen shows it. */
+export function luminance(value: string) {
+  const [r, g, b] = displayedLinearSrgb(...parseOklch(value));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// --- Hex colours ----------------------------------------------------------------------------
+
+const encode = (linear: number) => (linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055);
+const decode = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+
+/** "oklch(0.55 0.22 275)" → "#4f39f6", as a screen shows it. */
+export function oklchToHex(value: string) {
+  return `#${displayedLinearSrgb(...parseOklch(value))
+    .map((channel) => Math.round(encode(channel) * 255).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/** "#4f46e5" or "4f46e5" or "#46e" → OKLCH lightness, chroma and hue, or null when it is not a hex colour. */
+export function hexToOklch(hex: string): { l: number; c: number; h: number } | null {
+  let digits = hex.trim().replace(/^#/, "");
+  if (/^[\da-f]{3}$/i.test(digits)) digits = [...digits].map((digit) => digit + digit).join("");
+  if (!/^[\da-f]{6}$/i.test(digits)) return null;
+  const [r, g, b] = [0, 2, 4].map((start) => decode(parseInt(digits.slice(start, start + 2), 16) / 255)) as [number, number, number];
+  const l_ = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m_ = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s_ = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const l = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
+  const a = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
+  const bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
+  const c = Math.hypot(a, bb);
+  const h = ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
+  return { l, c, h };
+}
+
+/**
+ * The brand hue and strength closest to a hex colour. Lightness is fixed by the theme so text
+ * on it stays readable, so the button can come out lighter or darker than the colour given.
+ * A gray has no real hue, so it keeps `fallbackHue`. Returns null for a value that is not a hex colour.
+ */
+export function brandFromHex(hex: string, fallbackHue = DEFAULT_THEME.hue): Pick<Theme, "hue" | "chroma"> | null {
+  const colour = hexToOklch(hex);
+  if (!colour) return null;
+  return {
+    hue: colour.c < 0.02 ? fallbackHue : Math.round(colour.h) % 360,
+    chroma: snap(clamp(colour.c, LIMITS.chroma.min, LIMITS.chroma.max), LIMITS.chroma.step),
+  };
+}
+
+/** The light-mode brand fill as hex, e.g. for a colour input. */
+export const brandHex = (theme: Theme) => oklchToHex(brandTokens(theme.hue, theme.chroma).light["--bx-brand"]!);
+
+// --- Starting points ------------------------------------------------------------------------
+
+/** Whole themes to start from. */
+export const THEME_PRESETS: { name: string; theme: Theme }[] = [
+  { name: "Default", theme: DEFAULT_THEME },
+  { name: "Ocean", theme: { hue: 230, chroma: 0.15, gray: "slate", radius: 0.75, font: "geometric", shadow: "subtle" } },
+  { name: "Forest", theme: { hue: 150, chroma: 0.17, gray: "stone", radius: 0.5, font: "system", shadow: "default" } },
+  { name: "Sunset", theme: { hue: 45, chroma: 0.19, gray: "stone", radius: 1, font: "rounded", shadow: "strong" } },
+  { name: "Candy", theme: { hue: 350, chroma: 0.2, gray: "brand", radius: 1.25, font: "rounded", shadow: "subtle" } },
+  { name: "Editorial", theme: { hue: 10, chroma: 0.21, gray: "stone", radius: 0, font: "serif", shadow: "none" } },
+  { name: "Terminal", theme: { hue: 150, chroma: 0.13, gray: "neutral", radius: 0.25, font: "mono", shadow: "none" } },
+  { name: "Mono", theme: { hue: 275, chroma: 0.04, gray: "neutral", radius: 0.375, font: "system", shadow: "subtle" } },
+];
+
+/** A random theme that stays within every control's range. `random` returns [0, 1). */
+export function randomTheme(random: () => number = Math.random): Theme {
+  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+  const steps = (limits: { min: number; max: number; step: number }, from = limits.min) =>
+    Array.from({ length: Math.round((limits.max - from) / limits.step) + 1 }, (_, index) => snap(from + index * limits.step, limits.step));
+  return {
+    hue: Math.floor(random() * 360),
+    // Stronger colours read better as a brand; the weakest few look gray.
+    chroma: pick(steps(LIMITS.chroma, 0.1)),
+    gray: pick(Object.keys(GRAYS) as GrayName[]),
+    radius: pick(steps(LIMITS.radius)),
+    // Mono is a strong look for a whole UI, so it is left to a deliberate choice.
+    font: pick((Object.keys(FONTS) as FontName[]).filter((font) => font !== "mono")),
+    shadow: pick(Object.keys(SHADOWS) as ShadowName[]),
+  };
 }
 
 export function contrastRatio(a: string, b: string) {

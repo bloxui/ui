@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Link2, Moon, RotateCcw, Sun } from "lucide-react";
+import { Check, Link2, Moon, RotateCcw, Shuffle, Sun } from "lucide-react";
 import {
   Badge,
   Button,
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  Input,
   Label,
   Slider,
   Tabs,
@@ -26,16 +27,22 @@ import { CopyButton } from "@/components/docs/copy-button";
 import { ScaledFrame } from "@/components/scaled-frame";
 import {
   BRAND_PRESETS,
+  brandFromHex,
+  brandHex,
+  brandTokens,
   contrastChecks,
   DEFAULT_THEME,
   FONTS,
   GRAYS,
   grayTokens,
+  hexToOklch,
   LIMITS,
   parseTheme,
+  randomTheme,
   sameTheme,
   SHADOWS,
   themeCss,
+  THEME_PRESETS,
   themeQuery,
   type FontName,
   type GrayName,
@@ -43,6 +50,7 @@ import {
   type Theme,
 } from "@/lib/theme";
 import { ThemePreview } from "./theme-preview";
+import { ThemeTokens } from "./theme-tokens";
 
 const STYLE_ID = "blox-theme-builder";
 
@@ -213,6 +221,91 @@ function ContrastPanel({ theme }: { theme: Theme }) {
   );
 }
 
+/** Tailwind's default font stack, used to show "System" when another font is applied to the page. */
+const SYSTEM_FONT = "ui-sans-serif, system-ui, sans-serif";
+
+/** Whole themes to start from, each shown in its own font, corners and colour. */
+function StartingPoints({ theme, onPick }: { theme: Theme; onPick: (theme: Theme) => void }) {
+  return (
+    <div className="space-y-2">
+      <p id="starting-points-label" className="text-sm font-medium">
+        Start from
+      </p>
+      <div role="group" aria-labelledby="starting-points-label" className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-0.5 pb-2">
+        {THEME_PRESETS.map(({ name, theme: preset }) => {
+          const active = sameTheme(theme, preset);
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onPick(preset)}
+              className={cn(
+                "flex shrink-0 items-center gap-2 border bg-surface px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "border-fg font-medium" : "border-border hover:border-border-strong",
+              )}
+              style={{ borderRadius: `${preset.radius}rem`, fontFamily: FONTS[preset.font].stack ?? SYSTEM_FONT }}
+            >
+              <span aria-hidden className="size-3.5 rounded-full" style={{ backgroundColor: brandTokens(preset.hue, preset.chroma).light["--bx-brand"] }} />
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Brand colour from a hex value or the system colour picker, matched to the nearest hue and strength. */
+function BrandColourInput({ theme, onChange }: { theme: Theme; onChange: (patch: Partial<Theme>) => void }) {
+  const hex = brandHex(theme);
+  const [draft, setDraft] = React.useState(hex);
+  const [editing, setEditing] = React.useState(false);
+  // Follow the sliders and presets, but never rewrite what the user is typing.
+  React.useEffect(() => {
+    if (!editing) setDraft(hex);
+  }, [hex, editing]);
+
+  const invalid = draft.trim() !== "" && hexToOklch(draft) === null;
+  const apply = (value: string) => {
+    const brand = brandFromHex(value, theme.hue);
+    if (brand) onChange(brand);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <label
+          className="relative size-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border-strong focus-within:ring-2 focus-within:ring-ring"
+          style={{ backgroundColor: hex }}
+        >
+          <span className="sr-only">Pick a brand colour</span>
+          <input type="color" value={hex} onChange={(event) => apply(event.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+        </label>
+        <Input
+          aria-label="Brand colour as hex"
+          value={draft}
+          invalid={invalid}
+          spellCheck={false}
+          autoComplete="off"
+          className="font-mono"
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            apply(event.target.value);
+          }}
+        />
+      </div>
+      <p className="text-xs text-muted">
+        {invalid
+          ? "Enter a hex colour, like #4f46e5."
+          : "Paste your brand colour. Lightness is set so text on it stays readable, so buttons can be a little lighter or darker."}
+      </p>
+    </div>
+  );
+}
+
 export function ThemeBuilder() {
   const [theme, setTheme] = React.useState<Theme>(DEFAULT_THEME);
   const [loaded, setLoaded] = React.useState(false);
@@ -260,7 +353,13 @@ export function ThemeBuilder() {
           <RotateCcw />
           Reset
         </Button>
+        <Button variant="ghost" tone="neutral" size="sm" onClick={() => setTheme(randomTheme())}>
+          <Shuffle />
+          Shuffle
+        </Button>
       </div>
+
+      <StartingPoints theme={theme} onPick={setTheme} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside aria-label="Theme settings" className="space-y-6 rounded-xl border border-border bg-surface p-5 lg:sticky lg:top-20">
@@ -288,6 +387,7 @@ export function ThemeBuilder() {
                 );
               })}
             </div>
+            <BrandColourInput theme={theme} onChange={update} />
           </div>
 
           <div className="space-y-2">
@@ -380,7 +480,7 @@ export function ThemeBuilder() {
                   value={name}
                   className="border border-border-strong data-[state=on]:border-(color:--t)"
                   // Each choice is shown in its own font; "System" is Tailwind's default stack.
-                  style={{ fontFamily: FONTS[name].stack ?? "ui-sans-serif, system-ui, sans-serif" }}
+                  style={{ fontFamily: FONTS[name].stack ?? SYSTEM_FONT }}
                 >
                   {FONTS[name].label}
                 </ToggleGroupItem>
@@ -433,6 +533,7 @@ export function ThemeBuilder() {
         <Tabs defaultValue="components" className="min-w-0">
           <TabsList aria-label="Preview" className="max-w-full overflow-x-auto">
             <TabsTrigger value="components">Components</TabsTrigger>
+            <TabsTrigger value="tokens">Tokens</TabsTrigger>
             {blockPreviews.map((block) => (
               <TabsTrigger key={block.name} value={block.name}>
                 {block.label}
@@ -441,6 +542,9 @@ export function ThemeBuilder() {
           </TabsList>
           <TabsContent value="components">
             <ThemePreview />
+          </TabsContent>
+          <TabsContent value="tokens">
+            <ThemeTokens theme={theme} />
           </TabsContent>
           {blockPreviews.map((block) => (
             <TabsContent key={block.name} value={block.name}>
