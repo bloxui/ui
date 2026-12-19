@@ -139,6 +139,9 @@ const SYNONYMS = {
   chatbot: ["chat"],
 };
 
+/** Words that mean someone wants a whole app to start from. */
+const TEMPLATE_WORDS = new Set(["template", "templates", "starter", "boilerplate", "app", "scaffold"]);
+
 const STOP_WORDS = new Set(["a", "an", "and", "the", "with", "for", "of", "to", "in", "on", "or", "component"]);
 
 const words = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -153,9 +156,9 @@ export function searchItems(items, query, limit = 10) {
 
   const scored = [];
   for (const item of items) {
-    if (item.type !== "ui" && item.type !== "block") continue;
+    if (item.type !== "ui" && item.type !== "block" && item.type !== "template") continue;
     const name = item.name;
-    const bare = name.replace(/^block-/, "");
+    const bare = name.replace(/^(block|template)-/, "");
     const titleWords = words(item.title);
     const descriptionWords = new Set(words(item.description));
     const category = item.category.toLowerCase();
@@ -171,6 +174,7 @@ export function searchItems(items, query, limit = 10) {
       else if (bare.includes(token)) score += 12;
       if (titleWords.includes(token)) score += 15;
       if (category === token) score += 10;
+      if (item.type === "template" && TEMPLATE_WORDS.has(token)) score += 25;
       if (descriptionWords.has(token)) score += 4;
       else if (token.length > 3 && [...descriptionWords].some((word) => word.startsWith(token))) score += 2;
     }

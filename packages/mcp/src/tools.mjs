@@ -27,6 +27,12 @@ async function requireItem(registry, name) {
   );
 }
 
+/** Templates are whole apps: they are started with `create`, not added to a project. */
+function templateHelp(item) {
+  const name = item.name.replace(/^template-/, "");
+  return `"${item.name}" is a whole Next.js app, not something to add to a project. Start one with: ${cliCommand("npm", `create my-app --template ${name}`)}`;
+}
+
 /** Components and blocks, grouped by category. */
 export async function listComponents(registry, { kind = "all", category } = {}) {
   const index = await registry.index();
@@ -62,6 +68,15 @@ export async function getComponentDocs(registry, { name }) {
   const item = await requireItem(registry, name);
   const docs = item.type === "ui" ? await registry.docs(name) : null;
   if (docs) return docs;
+  if (item.type === "template") {
+    const template = name.replace(/^template-/, "");
+    const out = [`# ${item.title} template`, "", item.description, ""];
+    if (registry.site) out.push(`Preview: ${registry.site}/templates/${template}`, "");
+    if (item.pages?.length) out.push("## Pages", "", ...item.pages.map((page) => `- ${page.title} (${page.path}): ${page.description}`), "");
+    out.push("## Start an app from it", "", "```bash", cliCommand("npm", `create my-app --template ${template}`), "```", "");
+    out.push(`Add --theme "<theme builder link>" to start with a custom theme. Uses: ${item.registryDependencies.join(", ")}.`);
+    return out.join("\n");
+  }
 
   const out = [`# ${item.title}`, "", item.description, ""];
   if (registry.site) {
@@ -77,6 +92,7 @@ export async function getComponentDocs(registry, { name }) {
 export async function getComponentSource(registry, { name, aliases = {}, includeDependencies = false }) {
   const paths = { ...DEFAULT_ALIASES, ...aliases };
   const item = await requireItem(registry, name);
+  if (item.type === "template") throw new RegistryError(templateHelp(item));
   const index = await registry.index();
   const names = includeDependencies
     ? resolveTree([name], index.items)
@@ -106,7 +122,8 @@ export async function getInstallCommand(registry, { names, packageManager = "npm
   if (names.length === 0) throw new RegistryError("Give at least one component name.");
   const index = await registry.index();
   for (const name of names) {
-    if (!index.items.some((item) => item.name === name)) await requireItem(registry, name);
+    const listed = index.items.find((item) => item.name === name) ?? (await requireItem(registry, name));
+    if (listed.type === "template") throw new RegistryError(templateHelp(listed));
   }
   const tree = resolveTree(names, index.items);
   const added = tree.filter((item) => !names.includes(item.name) && !index.init.includes(item.name));

@@ -19,7 +19,9 @@ When building UI with Blox UI:
 1. Find components with search_components (or list_components), and whole screens such as login, dashboard or pricing among the blocks.
 2. Read get_component_docs before using a component: it has a working example and the props. Do not guess props.
 3. Add components with the command from get_install_command, rather than writing their files by hand. If the project has no blox.json yet, follow get_setup_instructions first.
-4. Import them from the project's components folder, usually "@/components/ui/<name>".`;
+4. Import them from the project's components folder, usually "@/components/ui/<name>".
+
+To start a new app rather than add to one, search for a template (e.g. "dashboard template") and use the create command its docs give.`;
 
 const name = z.string().min(1).describe('Registry name, e.g. "button", "data-table" or "block-login".');
 const packageManager = z.enum(PACKAGE_MANAGERS).optional().describe("The project's package manager. Default npm.");

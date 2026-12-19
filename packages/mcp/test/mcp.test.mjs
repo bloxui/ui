@@ -88,6 +88,16 @@ describe("tools", () => {
     assert.match(docs, /npx @bloxui\/cli@latest add block-login/);
   });
 
+  test("templates are found by search and point to create, not add", async () => {
+    assert.match(await searchComponents(registry, { query: "admin dashboard template" }), /template-dashboard/);
+    const docs = await getComponentDocs(registry, { name: "template-dashboard" });
+    assert.match(docs, /# Admin dashboard template/);
+    assert.match(docs, /- Orders \(\/orders\): /);
+    assert.match(docs, /npx @bloxui\/cli@latest create my-app --template dashboard/);
+    await assert.rejects(getComponentSource(registry, { name: "template-dashboard" }), /whole Next\.js app.*create my-app --template dashboard/);
+    await assert.rejects(getInstallCommand(registry, { names: ["button", "template-dashboard"] }), /whole Next\.js app/);
+  });
+
   test("getComponentDocs reads the docs site's Markdown for components", async () => {
     const requested = [];
     const fake = async (url) => {
