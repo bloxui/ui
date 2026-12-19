@@ -1,0 +1,162 @@
+/**
+ * What each MCP tool answers, as Markdown. Kept apart from the server wiring so it can be
+ * tested against a local registry without an MCP client.
+ */
+
+import {
+  applyAliases,
+  cliCommand,
+  DEFAULT_ALIASES,
+  packagesFor,
+  RegistryError,
+  resolveTree,
+  searchItems,
+} from "./registry.mjs";
+
+const KINDS = { component: "ui", block: "block" };
+
+const line = (item) => `- \`${item.name}\`: ${item.title}. ${item.description}`;
+
+async function requireItem(registry, name) {
+  const item = await registry.item(name);
+  if (item) return item;
+  const index = await registry.index();
+  const close = searchItems(index.items, name.replace(/-/g, " "), 5).map((match) => `\`${match.name}\``);
+  throw new RegistryError(
+    `"${name}" is not in the Blox UI registry.${close.length ? ` Did you mean ${close.join(", ")}?` : ""} Use search_components to find one.`,
+  );
+}
+
+/** Components and blocks, grouped by category. */
+export async function listComponents(registry, { kind = "all", category } = {}) {
+  const index = await registry.index();
+  const wanted = kind === "all" ? ["ui", "block"] : [KINDS[kind]];
+  let items = index.items.filter((item) => wanted.includes(item.type));
+  if (category) items = items.filter((item) => item.category.toLowerCase() === category.toLowerCase());
+  if (items.length === 0) {
+    const categories = [...new Set(index.items.filter((item) => wanted.includes(item.type)).map((item) => item.category))];
+    return `Nothing found. Categories: ${categories.sort().join(", ")}.`;
+  }
+
+  const groups = new Map();
+  for (const item of items) groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
+  const out = [`# Blox UI: ${items.length} ${kind === "block" ? "blocks" : kind === "component" ? "components" : "components and blocks"}`, ""];
+  for (const [name, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    out.push(`## ${name}`, "", ...group.map(line), "");
+  }
+  out.push("Blocks are whole screens (login, dashboard, pricing). Use get_component_docs for usage and props.");
+  return out.join("\n");
+}
+
+export async function searchComponents(registry, { query, limit = 8 }) {
+  const index = await registry.index();
+  const found = searchItems(index.items, query, limit);
+  if (found.length === 0) {
+    return `No Blox UI component matches "${query}". Try other words, or list_components to see everything.`;
+  }
+  return [`# Matches for "${query}"`, "", ...found.map(line), "", "Next: get_component_docs for usage and props."].join("\n");
+}
+
+/** The docs page (usage example and props). Blocks have no docs page, so they get a summary. */
+export async function getComponentDocs(registry, { name }) {
+  const item = await requireItem(registry, name);
+  const docs = item.type === "ui" ? await registry.docs(name) : null;
+  if (docs) return docs;
+
+  const out = [`# ${item.title}`, "", item.description, ""];
+  if (registry.site) {
+    out.push(`Preview: ${registry.site}${item.type === "block" ? `/blocks/${name.replace(/^block-/, "")}` : `/docs/components/${name}`}`, "");
+  }
+  out.push("## Installation", "", "```bash", cliCommand("npm", `add ${name}`), "```", "");
+  if (item.registryDependencies.length) out.push(`Also adds: ${item.registryDependencies.join(", ")}.`, "");
+  out.push("Call get_component_source to read the code: its exports and props are what you use.");
+  return out.join("\n");
+}
+
+/** Source files as they would land in a project, with its import paths. */
+export async function getComponentSource(registry, { name, aliases = {}, includeDependencies = false }) {
+  const paths = { ...DEFAULT_ALIASES, ...aliases };
+  const item = await requireItem(registry, name);
+  const index = await registry.index();
+  const names = includeDependencies
+    ? resolveTree([name], index.items)
+        .map((entry) => entry.name)
+        .filter((entry) => entry !== "theme")
+    : [name];
+  const items = await Promise.all(names.map((entry) => (entry === name ? item : requireItem(registry, entry))));
+
+  const folder = { ui: "components/ui", block: "components/blocks", lib: "lib", style: "styles" };
+  const out = [`# ${item.title} source`, ""];
+  for (const entry of items) {
+    for (const file of entry.files) {
+      const filename = file.path.split("/").pop();
+      const language = filename.split(".").pop();
+      out.push(`## ${folder[entry.type]}/${filename}`, "", "```" + language, applyAliases(file.content, paths).trimEnd(), "```", "");
+    }
+  }
+  if (!includeDependencies && item.registryDependencies.length) {
+    out.push(`Imports from: ${item.registryDependencies.join(", ")}. Pass includeDependencies to see them too.`, "");
+  }
+  out.push(`Prefer installing with the CLI: \`${cliCommand("npm", `add ${name}`)}\`, which also adds what it imports.`);
+  return out.join("\n");
+}
+
+/** The command to add components, plus everything it will bring in. */
+export async function getInstallCommand(registry, { names, packageManager = "npm" }) {
+  if (names.length === 0) throw new RegistryError("Give at least one component name.");
+  const index = await registry.index();
+  for (const name of names) {
+    if (!index.items.some((item) => item.name === name)) await requireItem(registry, name);
+  }
+  const tree = resolveTree(names, index.items);
+  const added = tree.filter((item) => !names.includes(item.name) && !index.init.includes(item.name));
+  const packages = Object.keys(packagesFor(tree));
+
+  const out = [
+    "Run in the project's root folder:",
+    "",
+    "```bash",
+    cliCommand(packageManager, `add ${names.join(" ")}`),
+    "```",
+    "",
+  ];
+  if (added.length) out.push(`It also adds what these import: ${added.map((item) => item.name).join(", ")}.`, "");
+  if (packages.length) out.push(`npm packages it installs: ${packages.join(", ")}.`, "");
+  out.push(
+    `The project needs Blox UI set up first (blox.json, theme, cn helper). If it has no blox.json, run \`${cliCommand(packageManager, "init")}\` before this.`,
+    "Existing files are never overwritten unless you add --overwrite.",
+  );
+  return out.join("\n");
+}
+
+export function getSetupInstructions(registry, { packageManager = "npm" } = {}) {
+  const docs = registry.site ? `${registry.site}/docs/installation` : null;
+  return [
+    "# Set up Blox UI",
+    "",
+    "Needs React 18 or 19 and Tailwind CSS v4 (Next.js, Vite and similar all work).",
+    "",
+    "1. In the project's root folder:",
+    "",
+    "```bash",
+    cliCommand(packageManager, "init"),
+    "```",
+    "",
+    "   This creates blox.json (where files go and how they import each other), adds the theme (styles/blox.css) and the cn helper (lib/cn.ts), imports the theme in the global stylesheet right after `@import \"tailwindcss\"`, and installs their packages.",
+    "",
+    "2. Add components:",
+    "",
+    "```bash",
+    cliCommand(packageManager, "add button dialog"),
+    "```",
+    "",
+    "3. Import them from the folder blox.json names, usually `@/components/ui/<name>`:",
+    "",
+    "```tsx",
+    'import { Button } from "@/components/ui/button";',
+    "```",
+    "",
+    "Components take a `tone` (brand, neutral, success, warning, danger) and most take a `size`. Dark mode follows a `dark` class on <html>.",
+    ...(docs ? ["", `Docs: ${docs}`] : []),
+  ].join("\n");
+}

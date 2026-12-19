@@ -1,0 +1,41 @@
+{
+  "name": "@bloxui/mcp",
+  "version": "0.0.0",
+  "description": "MCP server that lets AI coding tools find, read and install Blox UI components.",
+  "license": "MIT",
+  "homepage": "https://bloxui-kit.vercel.app/docs/mcp",
+  "bugs": {
+    "url": "https://github.com/bloxui/ui/issues"
+  },
+  "type": "module",
+  "bin": {
+    "blox-mcp": "bin/blox-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bloxui/ui.git",
+    "directory": "packages/mcp"
+  },
+  "keywords": [
+    "blox-ui",
+    "mcp",
+    "model-context-protocol",
+    "react",
+    "tailwindcss",
+    "components"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.0.0"
+  }
+}
