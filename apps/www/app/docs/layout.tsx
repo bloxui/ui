@@ -10,6 +10,7 @@ const guides: DocsNavGroup = {
     { title: "Introduction", href: "/docs" },
     { title: "Installation", href: "/docs/installation" },
     { title: "CLI", href: "/docs/cli" },
+    { title: "MCP server", href: "/docs/mcp" },
     { title: "Theming", href: "/docs/theming" },
   ],
 };

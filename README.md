@@ -85,6 +85,16 @@ npx @bloxui/cli list
 
 Useful options: `--dry-run` to preview changes, `--overwrite` to replace files you already have, `--no-install` to skip installing packages. A file you have changed is never overwritten without `--overwrite`. See the [CLI guide](https://bloxui-kit.vercel.app/docs/cli) for everything else.
 
+## Use it with AI tools
+
+Connect Claude Code, Cursor, VS Code or another MCP client to Blox UI, so it can search the components, read their docs and add them for you:
+
+```bash
+claude mcp add blox-ui -- npx -y @bloxui/mcp@latest
+```
+
+Setup for other tools is in the [MCP guide](https://bloxui-kit.vercel.app/docs/mcp). AI tools that read [`llms.txt`](https://bloxui-kit.vercel.app/llms.txt) also find every docs page there.
+
 ## Requirements
 
 - React 18 or 19
@@ -96,6 +106,7 @@ Useful options: `--dry-run` to preview changes, `--overwrite` to replace files y
 
 - Docs and examples: https://bloxui-kit.vercel.app
 - CLI on npm: https://www.npmjs.com/package/@bloxui/cli
+- MCP server on npm: https://www.npmjs.com/package/@bloxui/mcp
 - Changelog: [components](packages/ui/CHANGELOG.md) · [CLI](packages/cli/CHANGELOG.md)
 - Found a bug or want a component? [Open an issue](https://github.com/bloxui/ui/issues)
 

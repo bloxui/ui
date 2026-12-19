@@ -13,6 +13,7 @@ const columns = [
       { href: "/docs", label: "Introduction" },
       { href: "/docs/installation", label: "Installation" },
       { href: "/docs/cli", label: "CLI" },
+      { href: "/docs/mcp", label: "MCP server" },
       { href: "/docs/theming", label: "Theming" },
     ],
   },
