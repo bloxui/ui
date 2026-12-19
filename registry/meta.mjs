@@ -152,3 +152,23 @@ export const theme = {
 
 /** What `init` installs before any component. */
 export const initItems = ["theme", "cn"];
+
+/**
+ * Whole starter apps in templates/<name>, installed with `blox create`. Their own files are
+ * copied as they are; the components and helpers they import come from the registry.
+ */
+/** @type {Record<string, ItemMeta & { pages: string[] }>} */
+export const templates = {
+  dashboard: {
+    title: "Admin dashboard",
+    description: "A Next.js store admin with a collapsible sidebar, KPI cards and charts, an orders table with export and refunds, customers, analytics and settings.",
+    category: "Templates",
+    pages: [
+      { title: "Overview", path: "/", description: "KPI cards with sparklines, revenue against last year, sales by channel, top products and recent orders." },
+      { title: "Orders", path: "/orders", description: "Filter by status, search, sort, select rows, export CSV, open an order in a sheet and refund it with undo." },
+      { title: "Customers", path: "/customers", description: "A searchable customer list with spend and status, and an invite dialog with validation." },
+      { title: "Analytics", path: "/analytics", description: "Visitors and sign-ups on two scales, orders by weekday, a conversion gauge and top pages." },
+      { title: "Settings", path: "/settings", description: "Profile form, notification switches, light or dark appearance and a confirmed delete." },
+    ],
+  },
+};

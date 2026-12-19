@@ -1,5 +1,5 @@
 /**
- * Builds the registry: one JSON file per component, block, helper and theme, plus an index.
+ * Builds the registry: one JSON file per component, block, helper, theme and template, plus an index.
  * The CLI downloads these to copy source into a user's project.
  *
  *   node scripts/build-registry.mjs            write to apps/www/public/r
@@ -14,12 +14,15 @@ import {
   components as componentMeta,
   initItems,
   libs as libMeta,
+  templates as templateMeta,
   theme as themeMeta,
 } from "../registry/meta.mjs";
 import {
   classifyImports,
+  findImports,
   LIB_ALIAS,
   normalizeNewlines,
+  packageName,
   resolveItems,
   rewriteImports,
   UI_ALIAS,
@@ -38,6 +41,75 @@ async function readSource(path) {
 async function sourceFiles(folder) {
   const files = await readdir(join(uiRoot, "src", folder));
   return files.filter((file) => file.endsWith(".tsx") && !file.includes(".test.") && !file.includes(".stories.")).sort();
+}
+
+/** Files and folders in a template that are never shipped: build output, installs, generated files. */
+const TEMPLATE_SKIP = new Set(["node_modules", ".next", "out", "next-env.d.ts", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]);
+
+/** Every file in a template folder, as sorted project-relative paths with forward slashes. */
+async function templateFiles(dir, prefix = "") {
+  const found = [];
+  for (const entry of await readdir(join(dir, prefix), { withFileTypes: true })) {
+    if (TEMPLATE_SKIP.has(entry.name) || entry.name.endsWith(".tsbuildinfo")) continue;
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) found.push(...(await templateFiles(dir, path)));
+    else found.push(path);
+  }
+  return found.sort();
+}
+
+/**
+ * A template item: the app's own files as they are, plus the registry items its imports need.
+ * Fails when a file imports a component or helper the registry does not have, or a package the
+ * template's package.json does not list.
+ */
+async function buildTemplate(name, meta, componentNames) {
+  const dir = join(root, "templates", name);
+  const paths = await templateFiles(dir);
+  if (!paths.includes("package.json")) throw new RegistryError(`templates/${name} has no package.json.`);
+  const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+  const declared = new Set([...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})]);
+
+  const files = [];
+  const needs = new Set();
+  for (const path of paths) {
+    const content = await readSource(join(dir, path));
+    files.push({ path, content });
+    if (!/\.(tsx?|mjs)$/.test(path)) continue;
+    for (const specifier of findImports(content)) {
+      const ui = specifier.match(/^@\/components\/ui\/([\w-]+)$/);
+      const lib = specifier.match(/^@\/lib\/([\w-]+)$/);
+      if (ui) {
+        if (!componentNames.has(ui[1])) throw new RegistryError(`templates/${name}/${path} imports "${specifier}", which is not a component.`);
+        needs.add(ui[1]);
+      } else if (lib) {
+        const own = paths.some((file) => new RegExp(`^lib/${lib[1]}\\.tsx?$`).test(file));
+        if (own) continue;
+        if (!libMeta[lib[1]]) throw new RegistryError(`templates/${name}/${path} imports "${specifier}", which is neither a template file nor a registry helper.`);
+        needs.add(lib[1]);
+      } else if (specifier.startsWith("@/") || specifier.startsWith(".")) {
+        const target = specifier.replace(/^@\//, "");
+        if (specifier.startsWith("@/") && !paths.some((file) => file.replace(/\.(tsx?|mjs)$/, "") === target)) {
+          throw new RegistryError(`templates/${name}/${path} imports "${specifier}", which is not in the template.`);
+        }
+      } else if (!specifier.startsWith("node:")) {
+        const pkgName = packageName(specifier);
+        if (!declared.has(pkgName)) throw new RegistryError(`templates/${name}/${path} imports "${pkgName}", which its package.json does not list.`);
+      }
+    }
+  }
+
+  return {
+    name: `template-${name}`,
+    type: "template",
+    title: meta.title,
+    description: meta.description,
+    category: meta.category,
+    pages: meta.pages,
+    dependencies: {},
+    registryDependencies: [...needs].sort(),
+    files,
+  };
 }
 
 /** Returns every registry item, built from the current source. Throws RegistryError when something is inconsistent. */
@@ -123,6 +195,11 @@ export async function buildRegistry() {
     registryDependencies: [],
     files: [{ path: themeMeta.file, content: await readSource(join(uiRoot, "src/styles", themeMeta.file)) }],
   });
+
+  const componentNames = new Set(items.filter((item) => item.type === "ui").map((item) => item.name));
+  for (const [name, meta] of Object.entries(templateMeta)) {
+    items.push(await buildTemplate(name, meta, componentNames));
+  }
 
   // --- Validate ---
 

@@ -32,7 +32,11 @@ function destination(item, file) {
 }
 
 const { items, itemsByName } = await buildRegistry();
-const ordered = resolveItems(Object.keys(itemsByName), itemsByName);
+// Templates are whole apps with their own check (scripts/verify-templates.mjs).
+const ordered = resolveItems(
+  Object.keys(itemsByName).filter((name) => itemsByName[name].type !== "template"),
+  itemsByName,
+);
 
 await rm(projectDir, { recursive: true, force: true });
 
@@ -79,7 +83,7 @@ try {
   } else {
     const packages = Object.keys(collectDependencies(ordered, itemsByName));
     console.log(
-      `Registry verified: ${items.length} items installed into a separate project layout and type-checked (${packages.length} npm packages).`,
+      `Registry verified: ${ordered.length} items installed into a separate project layout and type-checked (${packages.length} npm packages).`,
     );
   }
 } finally {

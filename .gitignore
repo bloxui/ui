@@ -11,3 +11,6 @@ next-env.d.ts
 
 # Personal maintainer notes; stays on this machine
 MAINTAINER-NOTES.md
+
+# Apps made by scripts/verify-templates.mjs
+.template-check

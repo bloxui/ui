@@ -6,11 +6,12 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test && pnpm registry:check && pnpm registry:verify",
+    "test": "turbo run test && pnpm registry:check && pnpm registry:verify && pnpm templates:verify",
     "storybook": "pnpm --filter @blox-ui/ui storybook",
     "registry:build": "node scripts/build-registry.mjs",
     "registry:check": "node scripts/build-registry.mjs --check",
     "registry:verify": "node scripts/verify-registry.mjs",
+    "templates:verify": "node scripts/verify-templates.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm registry:build",
     "release": "changeset publish"
