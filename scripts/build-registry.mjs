@@ -237,13 +237,43 @@ export async function buildRegistry() {
   return { items, itemsByName, index };
 }
 
-/** The registry as { "file name": "file text" }, exactly as it is written to disk. */
-export function registryFiles({ items, index }) {
-  const toText = (value) => `${JSON.stringify(value, null, 2)}\n`;
+const toText = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+/**
+ * The registry as { "file name": "file text" }, exactly as it is written to disk.
+ *
+ * history/<item>.json keeps every version each installable file has had, oldest first. "blox
+ * update" finds the version a project started from, so it can keep the project's own edits
+ * while bringing in ours. `previousHistory` is what is on disk now: versions are only ever added.
+ */
+export function registryFiles({ items, index }, previousHistory = {}) {
+  const history = { ...previousHistory };
+  for (const item of items) {
+    // A template's files belong to the app made from it; there is nothing to update.
+    if (item.type === "template") continue;
+    const file = `history/${item.name}.json`;
+    const record = history[file] ? JSON.parse(history[file]) : { name: item.name, files: {} };
+    for (const { path, content } of item.files) {
+      const versions = (record.files[path] ??= []);
+      if (!versions.includes(content)) versions.push(content);
+    }
+    history[file] = toText(record);
+  }
   return Object.fromEntries([
     ["index.json", toText(index)],
     ...items.map((item) => [`${item.name}.json`, toText(item)]),
+    ...Object.entries(history).sort(([a], [b]) => a.localeCompare(b)),
   ]);
+}
+
+/** The history files on disk now, as { "history/<item>.json": text }. */
+async function readHistory() {
+  const dir = join(registryDir, "history");
+  const names = await readdir(dir).catch(() => []);
+  const entries = await Promise.all(
+    names.filter((name) => name.endsWith(".json")).map(async (name) => [`history/${name}`, normalizeNewlines(await readFile(join(dir, name), "utf8"))]),
+  );
+  return Object.fromEntries(entries);
 }
 
 function describe(items) {
@@ -255,10 +285,13 @@ function describe(items) {
 
 async function main() {
   const registry = await buildRegistry();
-  const files = registryFiles(registry);
+  const files = registryFiles(registry, await readHistory());
 
   if (process.argv.includes("--check")) {
-    const onDisk = await readdir(registryDir).catch(() => []);
+    const onDisk = [
+      ...(await readdir(registryDir).catch(() => [])).filter((name) => name !== "history"),
+      ...(await readdir(join(registryDir, "history")).catch(() => [])).map((name) => `history/${name}`),
+    ];
     const stale = [];
     for (const [name, text] of Object.entries(files)) {
       const current = await readFile(join(registryDir, name), "utf8").catch(() => null);
@@ -278,7 +311,7 @@ async function main() {
   }
 
   await rm(registryDir, { recursive: true, force: true });
-  await mkdir(registryDir, { recursive: true });
+  await mkdir(join(registryDir, "history"), { recursive: true });
   await Promise.all(Object.entries(files).map(([name, text]) => writeFile(join(registryDir, name), text)));
   console.log(`Registry built: ${describe(registry.items)} → apps/www/public/r`);
 }

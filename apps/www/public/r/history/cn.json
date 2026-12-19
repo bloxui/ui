@@ -1,0 +1,8 @@
+{
+  "name": "cn",
+  "files": {
+    "lib/cn.ts": [
+      "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\n/** Merge class names; later Tailwind classes win over earlier conflicting ones. */\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n"
+    ]
+  }
+}
