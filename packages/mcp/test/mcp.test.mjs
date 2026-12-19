@@ -98,6 +98,18 @@ describe("tools", () => {
     await assert.rejects(getInstallCommand(registry, { names: ["button", "template-dashboard"] }), /whole Next\.js app/);
   });
 
+  test("marketing sections and the landing template are found by what people call them", async () => {
+    const first = async (query) => (await searchComponents(registry, { query })).match(/\b(block|template)-[a-z-]+/)?.[0];
+    assert.equal(await first("landing page template"), "template-landing");
+    assert.equal(await first("faq section"), "block-faq");
+    assert.equal(await first("site footer with newsletter"), "block-footer");
+    assert.equal(await first("customer testimonials"), "block-testimonials");
+    assert.equal(await first("contact form page"), "block-contact");
+    const docs = await getComponentDocs(registry, { name: "template-landing" });
+    assert.match(docs, /- Pricing \(\/pricing\): /);
+    assert.match(docs, /create my-app --template landing/);
+  });
+
   test("getComponentDocs reads the docs site's Markdown for components", async () => {
     const requested = [];
     const fake = async (url) => {
