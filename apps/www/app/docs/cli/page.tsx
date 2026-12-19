@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CodeBlock } from "@/components/docs/code-block";
 import { Code, DocsHeader, H2, List, P, Section } from "@/components/docs/prose";
 import { highlight } from "@/lib/highlight";
@@ -14,6 +15,8 @@ const snippets = {
 npx @bloxui/cli add block-login
 npx @bloxui/cli add --all`,
   list: "npx @bloxui/cli list",
+  theme: `npx @bloxui/cli theme "https://bloxui-kit.vercel.app/themes?hue=150&gray=stone"
+npx @bloxui/cli init --theme "<link>"`,
   config: `{
   "registry": "https://bloxui-kit.vercel.app/r",
   "aliases": { "ui": "@/components/ui", "lib": "@/lib", "blocks": "@/components/blocks" },
@@ -27,6 +30,7 @@ const options = [
   ["--dry-run", "Show what would change without writing anything."],
   ["--no-install", "Skip installing packages and print the command instead."],
   ["--force", "init: recreate blox.json."],
+  ["--theme <link>", "init: also use a theme from the theme builder."],
   ["--registry <url>", "Use another registry, a URL or a local folder."],
   ["--cwd <path>", "Run in another folder."],
 ] as const;
@@ -36,6 +40,7 @@ export default async function CliPage() {
     init: await highlight(snippets.init, "bash"),
     add: await highlight(snippets.add, "bash"),
     list: await highlight(snippets.list, "bash"),
+    theme: await highlight(snippets.theme, "bash"),
     config: await highlight(snippets.config, "json"),
   };
 
@@ -71,6 +76,20 @@ export default async function CliPage() {
       <Section>
         <H2 id="list">list</H2>
         <CodeBlock html={html.list} code={snippets.list} />
+      </Section>
+
+      <Section>
+        <H2 id="theme">theme</H2>
+        <CodeBlock html={html.theme} code={snippets.theme} />
+        <P>
+          Uses a theme from the{" "}
+          <Link href="/themes" className="font-medium text-brand-text underline-offset-4 hover:underline">
+            theme builder
+          </Link>
+          : copy its link and pass it in quotes. The theme goes in <Code>blox-theme.css</Code> next to{" "}
+          <Code>blox.css</Code>, imported right after it so it overrides the defaults. Running it again with another
+          link replaces the theme.
+        </P>
       </Section>
 
       <Section>

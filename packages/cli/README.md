@@ -40,6 +40,17 @@ Browse every component with live examples at [bloxui-kit.vercel.app](https://blo
 npx @bloxui/cli list
 ```
 
+## Use a theme
+
+Make a theme in the [theme builder](https://bloxui-kit.vercel.app/themes), copy its link, and run:
+
+```bash
+npx @bloxui/cli theme "https://bloxui-kit.vercel.app/themes?hue=150&gray=stone"
+npx @bloxui/cli init --theme "<link>"   # set up a new project with the theme
+```
+
+The theme goes in `styles/blox-theme.css`, imported right after `blox.css` so it overrides the defaults. Run it again with another link to switch themes. Put the link in quotes: it contains `&`.
+
 ## Options
 
 | Option | Does |
@@ -48,6 +59,7 @@ npx @bloxui/cli list
 | `--dry-run` | Show what would change, write nothing |
 | `--no-install` | Skip installing packages and print the command instead |
 | `--force` | `init`: recreate `blox.json` |
+| `--theme <link>` | `init`: also use a theme from the theme builder |
 | `--registry <url>` | Use another registry, a URL or a local folder |
 | `--cwd <path>` | Run in another folder |
 

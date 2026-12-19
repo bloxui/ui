@@ -82,6 +82,7 @@ npx @bloxui/cli list
 | `npx @bloxui/cli add <names...>` | Add components or blocks (e.g. `add button block-login`) |
 | `npx @bloxui/cli add --all` | Add every component |
 | `npx @bloxui/cli list` | Show everything available |
+| `npx @bloxui/cli theme "<link>"` | Use a theme from the [theme builder](https://bloxui-kit.vercel.app/themes) |
 
 Useful options: `--dry-run` to preview changes, `--overwrite` to replace files you already have, `--no-install` to skip installing packages. A file you have changed is never overwritten without `--overwrite`. See the [CLI guide](https://bloxui-kit.vercel.app/docs/cli) for everything else.
 

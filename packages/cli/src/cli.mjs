@@ -5,6 +5,7 @@
  *   blox add button dialog    add components (and everything they need)
  *   blox add --all            add every component
  *   blox list                 show what the registry offers
+ *   blox theme <link>         use a theme made in the theme builder
  */
 
 import { spawnSync } from "node:child_process";
@@ -13,6 +14,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import {
   adaptStarterStyles,
+  addImportAfter,
   addThemeImport,
   CONFIG_FILE,
   DEFAULT_REGISTRY,
@@ -31,6 +33,7 @@ Commands:
   init              Create ${CONFIG_FILE}, add the theme and the cn helper
   add <names...>    Add components or blocks and everything they need
   list              List what the registry offers
+  theme <link>      Use a theme from the theme builder (https://bloxui-kit.vercel.app/themes)
 
 Options:
   --all             add: every component (blocks excluded)
@@ -38,6 +41,7 @@ Options:
   --dry-run         Show what would change without writing anything
   --no-install      Skip installing npm packages (print the command instead)
   --force           init: recreate ${CONFIG_FILE} even if it exists
+  --theme <link>    init: also use a theme from the theme builder
   --registry <url>  Registry URL or local folder (default: ${DEFAULT_REGISTRY})
   --cwd <path>      Project folder (default: current folder)
   -h, --help        Show this help
@@ -53,7 +57,7 @@ export function parseArgs(argv) {
     if (arg === "-h" || arg === "--help") options.help = true;
     else if (arg === "--no-install") options.install = false;
     else if (flags[arg]) options[flags[arg]] = true;
-    else if (arg === "--registry" || arg === "--cwd") {
+    else if (arg === "--registry" || arg === "--cwd" || arg === "--theme") {
       const value = argv[index + 1];
       if (!value || value.startsWith("-")) throw new CliError(`${arg} needs a value.`);
       options[arg.slice(2)] = value;
@@ -208,6 +212,83 @@ async function installDependencies(dependencies, { cwd, install, dryRun }) {
   if (result.status !== 0) throw new CliError(`Installing packages failed. Run it yourself:\n  ${printed}`);
 }
 
+const THEME_FILE = "blox-theme.css";
+
+/** The CSS behind a theme builder link: https://…/themes?hue=150 → https://…/themes/css?hue=150. */
+export function themeCssUrl(link) {
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    throw new CliError(`"${link}" is not a link. Copy it from the theme builder, e.g. https://bloxui-kit.vercel.app/themes?hue=150.`);
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  if (!/^https?:$/.test(url.protocol) || !/\/themes(\/css)?$/.test(path)) {
+    throw new CliError(`"${link}" is not a theme builder link. It looks like https://bloxui-kit.vercel.app/themes?hue=150.`);
+  }
+  url.pathname = path.endsWith("/css") ? path : `${path}/css`;
+  url.hash = "";
+  return url.href;
+}
+
+async function fetchTheme(link) {
+  const url = themeCssUrl(link);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw new CliError(`Could not reach ${url} (${error.cause?.code ?? error.message}).`);
+  }
+  if (!response.ok) throw new CliError(`The theme builder returned ${response.status} for ${url}.`);
+  const css = await response.text();
+  // Write only what the theme builder makes, never some other page.
+  if (!css.startsWith("/* Blox UI theme") || css.length > 20_000 || /<\/?[a-z]/i.test(css)) {
+    throw new CliError(`${url} did not return a Blox UI theme.`);
+  }
+  return css;
+}
+
+/**
+ * Writes the theme next to blox.css and imports it right after, so it overrides the defaults.
+ * `stylesheet` is the global stylesheet's text when init has changed it but not written it (dry run).
+ */
+async function writeTheme(css, { config, cwd, dryRun, stylesheet }) {
+  const shown = posix.join(config.dirs.styles, THEME_FILE);
+  const target = join(cwd, config.dirs.styles, THEME_FILE);
+  const existed = existsSync(target);
+  if (!dryRun) {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, css);
+  }
+  const verb = existed ? (dryRun ? "would replace" : "replaced") : dryRun ? "would create" : "created";
+  log.step(`${verb.padEnd(12)} ${shown}`);
+
+  if (!config.css) {
+    log.out(`\nImport the theme right after Blox UI's in your stylesheet:\n  @import "./${shown}";`);
+    return;
+  }
+  const base = relativeImport(posix.dirname(config.css), config.dirs.styles);
+  const cssPath = join(cwd, config.css);
+  const current = stylesheet ?? (await readFile(cssPath, "utf8"));
+  const updated = addImportAfter(current, `${base}/blox.css`, `${base}/${THEME_FILE}`);
+  if (updated.changed) {
+    if (!dryRun) await writeFile(cssPath, updated.css);
+    log.step(`${(dryRun ? "would update" : "updated").padEnd(12)} ${config.css} (imports the theme after blox.css)`);
+  } else if (updated.reason !== "already imported") {
+    log.out(`\nAdd this to ${config.css}, right after the Blox UI theme import (${updated.reason}):\n  @import "${base}/${THEME_FILE}";`);
+  }
+}
+
+async function theme(options, cwd) {
+  const config = await readConfig(cwd);
+  if (!config) throw new CliError(`No ${CONFIG_FILE} found. Run "blox init --theme <link>" to set up Blox UI with this theme.`);
+  const [link] = options._;
+  if (!link) throw new CliError('Give the link from the theme builder, e.g. blox theme "https://bloxui-kit.vercel.app/themes?hue=150".');
+  const css = await fetchTheme(link);
+  log.out("Using the theme");
+  await writeTheme(css, { config, cwd, dryRun: options.dryRun });
+}
+
 async function init(options, cwd) {
   const existing = await readConfig(cwd).catch(() => null);
   if (existing && !options.force) {
@@ -227,6 +308,8 @@ async function init(options, cwd) {
 
   const registry = createRegistry(config.registry);
   const index = await registry.index();
+  // Fetched before anything is written, so a bad link leaves the project untouched.
+  const themeCss = options.theme ? await fetchTheme(options.theme) : null;
 
   log.out(`Setting up Blox UI in ${cwd}`);
   if (!layout.aliases) log.step('No "@/*" path alias found in tsconfig; imports will be relative.');
@@ -243,12 +326,14 @@ async function init(options, cwd) {
   reportFiles(results, options.dryRun);
 
   const themePath = posix.join(config.dirs.styles, "blox.css");
+  let stylesheet;
   if (config.css) {
     const cssPath = join(cwd, config.css);
     const importPath = relativeImport(posix.dirname(config.css), config.dirs.styles) + "/blox.css";
     const updated = addThemeImport(await readFile(cssPath, "utf8"), importPath);
     // create-next-app's starter colours would otherwise hide the theme.
     const adapted = adaptStarterStyles(updated.css);
+    stylesheet = adapted.css;
     if (updated.changed || adapted.changed) {
       if (!options.dryRun) await writeFile(cssPath, adapted.css);
       const notes = [updated.changed && "imports the theme", adapted.changed && "starter colours now follow the theme"];
@@ -260,6 +345,8 @@ async function init(options, cwd) {
   } else {
     log.out(`\nNo global stylesheet found. Import the theme after Tailwind in yours:\n  @import "tailwindcss";\n  @import "./${themePath}";`);
   }
+
+  if (themeCss) await writeTheme(themeCss, { config, cwd, dryRun: options.dryRun, stylesheet });
 
   await installDependencies(dependencies, { cwd, install: options.install, dryRun: options.dryRun });
   log.out(`\nDone. Add components with:\n  npx @bloxui/cli add button`);
@@ -318,7 +405,7 @@ export async function run(argv) {
     return;
   }
   const cwd = options.cwd ? join(process.cwd(), options.cwd) : process.cwd();
-  const commands = { init, add, list };
+  const commands = { init, add, list, theme };
   if (!commands[command]) throw new CliError(`Unknown command "${command}". Run "blox --help".`);
   await commands[command](options, cwd);
 }

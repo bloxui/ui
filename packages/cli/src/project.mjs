@@ -128,6 +128,19 @@ export function addThemeImport(css, importPath) {
 }
 
 /**
+ * Adds an import right after the line that imports `afterPath` (the Blox theme), so what it
+ * imports overrides the theme. Returns false when that line is missing.
+ */
+export function addImportAfter(css, afterPath, importPath) {
+  if (css.includes(`"${importPath}"`) || css.includes(`'${importPath}'`)) return { css, changed: false, reason: "already imported" };
+  const escaped = afterPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const anchor = css.match(new RegExp(`@import\\s+["']${escaped}["'][^;]*;`));
+  if (!anchor) return { css, changed: false, reason: `no import of "${afterPath}" found` };
+  const end = anchor.index + anchor[0].length;
+  return { css: `${css.slice(0, end)}\n@import "${importPath}";${css.slice(end)}`, changed: true };
+}
+
+/**
  * create-next-app's starter stylesheet sets the page background and text colour from its
  * own variables, after the theme import, and flips them with the operating system rather
  * than the dark class. That hides the Blox theme. When those exact starter rules are still

@@ -4,14 +4,22 @@
  */
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { adaptStarterStyles, addThemeImport, detectPackageManager, parseLooseJson, relativeImport } from "../src/project.mjs";
-import { parseArgs } from "../src/cli.mjs";
+import {
+  adaptStarterStyles,
+  addImportAfter,
+  addThemeImport,
+  detectPackageManager,
+  parseLooseJson,
+  relativeImport,
+} from "../src/project.mjs";
+import { parseArgs, themeCssUrl } from "../src/cli.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../..");
@@ -203,6 +211,108 @@ describe("blox in a fresh create-next-app project", () => {
     assert.doesNotMatch(css, /font-family: Arial/);
     // The starter's own utilities keep working.
     assert.ok(css.includes("--color-background: var(--background);"), css);
+  });
+});
+
+/** Like blox(), but without blocking, so the theme server in this process can answer. */
+function bloxAsync(cwd, ...args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [bin, ...args, "--registry", registry, "--no-install"], { cwd });
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    child.on("close", (code) => resolve({ code, output }));
+  });
+}
+
+describe("blox theme", () => {
+  let server;
+  let origin;
+  before(async () => {
+    // Serves /themes/css with the site's real generator, like the deployed endpoint.
+    const { parseTheme, themeCss, themeQuery } = await import("../../../apps/www/lib/theme.ts");
+    server = createServer((request, response) => {
+      const url = new URL(request.url, "http://localhost");
+      if (url.pathname === "/themes/css") {
+        const theme = parseTheme(url.searchParams);
+        response.writeHead(200, { "Content-Type": "text/css" });
+        response.end(themeCss(theme, { comment: `Blox UI theme: ${origin}/themes?${themeQuery(theme)}` }));
+      } else {
+        response.writeHead(200, { "Content-Type": "text/html" });
+        response.end("<!doctype html><title>Not a theme</title>");
+      }
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+  });
+  after(() => new Promise((resolve) => server.close(resolve)));
+
+  test("adds the theme after blox.css, and a second link replaces it", async () => {
+    const cwd = await createProject("theme-existing", { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+
+    const first = await bloxAsync(cwd, "theme", `${origin}/themes?hue=150&gray=stone`);
+    assert.equal(first.code, 0, first.output);
+    assert.match(first.output, /created\s+src\/styles\/blox-theme\.css/);
+    const theme = await readFile(join(cwd, "src/styles/blox-theme.css"), "utf8");
+    assert.match(theme, /^\/\* Blox UI theme: .*hue=150&gray=stone \*\//);
+    assert.match(theme, /--bx-brand: oklch\(0\.55 0\.22 150\);/);
+    assert.match(theme, /--bx-bg: oklch\(0\.99 0\.002 70\);/);
+    const css = await readFile(join(cwd, "src/app/globals.css"), "utf8");
+    assert.ok(css.includes('@import "tailwindcss";\n@import "../styles/blox.css";\n@import "../styles/blox-theme.css";'), css);
+
+    const second = await bloxAsync(cwd, "theme", `${origin}/themes?hue=10`);
+    assert.equal(second.code, 0, second.output);
+    assert.match(second.output, /replaced\s+src\/styles\/blox-theme\.css/);
+    assert.match(await readFile(join(cwd, "src/styles/blox-theme.css"), "utf8"), /--bx-brand: oklch\(0\.55 0\.22 10\);/);
+    assert.equal((await readFile(join(cwd, "src/app/globals.css"), "utf8")).match(/blox-theme\.css/g).length, 1);
+  });
+
+  test("init --theme sets up the project with the theme", async () => {
+    const cwd = await createProject("theme-init", { src: false, alias: false });
+    const { code, output } = await bloxAsync(cwd, "init", "--theme", `${origin}/themes?radius=0.25&font=serif`);
+    assert.equal(code, 0, output);
+    assert.match(await readFile(join(cwd, "styles/blox-theme.css"), "utf8"), /--bx-radius: 0\.25rem;\n  --font-sans: ui-serif/);
+    const css = await readFile(join(cwd, "app/globals.css"), "utf8");
+    assert.ok(css.includes('@import "../styles/blox.css";\n@import "../styles/blox-theme.css";'), css);
+  });
+
+  test("--dry-run writes nothing", async () => {
+    const cwd = await createProject("theme-dry", { src: true, alias: true });
+    const { code, output } = await bloxAsync(cwd, "init", "--dry-run", "--theme", `${origin}/themes?hue=150`);
+    assert.equal(code, 0, output);
+    assert.match(output, /would create\s+src\/styles\/blox-theme\.css/);
+    assert.match(output, /would update\s+src\/app\/globals\.css \(imports the theme after blox\.css\)/);
+    assert.equal(existsSync(join(cwd, "src/styles")), false);
+    assert.equal(existsSync(join(cwd, "blox.json")), false);
+  });
+
+  test("refuses links and pages that are not themes, before writing anything", async () => {
+    const cwd = await createProject("theme-bad", { src: true, alias: true });
+    const page = await bloxAsync(cwd, "init", "--theme", `${origin}/themes/../somewhere/themes`);
+    assert.notEqual(page.code, 0);
+    assert.match(page.output, /did not return a Blox UI theme/);
+    assert.equal(existsSync(join(cwd, "blox.json")), false, "init stopped before writing");
+
+    assert.match((await bloxAsync(cwd, "init", "--theme", "not a link")).output, /is not a link/);
+    assert.match((await bloxAsync(cwd, "init", "--theme", `${origin}/blocks`)).output, /is not a theme builder link/);
+    assert.match((await bloxAsync(cwd, "theme", `${origin}/themes`)).output, /No blox\.json found/);
+  });
+
+  test("themeCssUrl points a share link at its CSS", () => {
+    assert.equal(themeCssUrl("https://bloxui-kit.vercel.app/themes?hue=150#top"), "https://bloxui-kit.vercel.app/themes/css?hue=150");
+    assert.equal(themeCssUrl("https://bloxui-kit.vercel.app/themes/"), "https://bloxui-kit.vercel.app/themes/css");
+    assert.equal(themeCssUrl("https://bloxui-kit.vercel.app/themes/css?gray=stone"), "https://bloxui-kit.vercel.app/themes/css?gray=stone");
+    assert.throws(() => themeCssUrl("ftp://x/themes"), /not a theme builder link/);
+    assert.throws(() => themeCssUrl("https://x/themesxyz"), /not a theme builder link/);
+  });
+
+  test("addImportAfter goes right after the Blox theme, once", () => {
+    const css = '@import "tailwindcss";\n@import "../styles/blox.css";\nbody {}\n';
+    const first = addImportAfter(css, "../styles/blox.css", "../styles/blox-theme.css");
+    assert.equal(first.css, '@import "tailwindcss";\n@import "../styles/blox.css";\n@import "../styles/blox-theme.css";\nbody {}\n');
+    assert.equal(addImportAfter(first.css, "../styles/blox.css", "../styles/blox-theme.css").changed, false);
+    assert.match(addImportAfter("body {}", "../styles/blox.css", "x.css").reason, /no import of/);
   });
 });
 
