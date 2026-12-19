@@ -19,7 +19,7 @@ import {
   parseLooseJson,
   relativeImport,
 } from "../src/project.mjs";
-import { parseArgs, themeCssUrl } from "../src/cli.mjs";
+import { packageNameFor, parseArgs, themeCssUrl } from "../src/cli.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../..");
@@ -299,6 +299,25 @@ describe("blox theme", () => {
     assert.match((await bloxAsync(cwd, "theme", `${origin}/themes`)).output, /No blox\.json found/);
   });
 
+  test("create --theme starts the app with the theme", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    await rm(join(scratchRoot, "themed-app"), { recursive: true, force: true });
+    const { code, output } = await bloxAsync(scratchRoot, "create", "themed-app", "--template", "dashboard", "--theme", `${origin}/themes?hue=150`);
+    assert.equal(code, 0, output);
+    const app = join(scratchRoot, "themed-app");
+    assert.match(await readFile(join(app, "styles/blox-theme.css"), "utf8"), /--bx-brand: oklch\(0\.55 0\.22 150\);/);
+    const css = await readFile(join(app, "app/globals.css"), "utf8");
+    assert.ok(css.includes('@import "../styles/blox.css";\n@import "../styles/blox-theme.css";'), css);
+  });
+
+  test("create --theme with a bad link writes nothing", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    const { code, output } = await bloxAsync(scratchRoot, "create", "bad-theme-app", "--template", "dashboard", "--theme", `${origin}/themes/../x/themes`);
+    assert.notEqual(code, 0);
+    assert.match(output, /did not return a Blox UI theme/);
+    assert.equal(existsSync(join(scratchRoot, "bad-theme-app")), false);
+  });
+
   test("themeCssUrl points a share link at its CSS", () => {
     assert.equal(themeCssUrl("https://bloxui-kit.vercel.app/themes?hue=150#top"), "https://bloxui-kit.vercel.app/themes/css?hue=150");
     assert.equal(themeCssUrl("https://bloxui-kit.vercel.app/themes/"), "https://bloxui-kit.vercel.app/themes/css");
@@ -313,6 +332,69 @@ describe("blox theme", () => {
     assert.equal(first.css, '@import "tailwindcss";\n@import "../styles/blox.css";\n@import "../styles/blox-theme.css";\nbody {}\n');
     assert.equal(addImportAfter(first.css, "../styles/blox.css", "../styles/blox-theme.css").changed, false);
     assert.match(addImportAfter("body {}", "../styles/blox.css", "x.css").reason, /no import of/);
+  });
+});
+
+describe("blox create", () => {
+  test("starts a working app from a template", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    await rm(join(scratchRoot, "My Shop"), { recursive: true, force: true });
+    const { code, output } = blox(scratchRoot, "create", "My Shop", "--template", "dashboard");
+    assert.equal(code, 0, output);
+    assert.match(output, /Done\. Install and start it with:\n  cd My Shop\n/);
+    const app = join(scratchRoot, "My Shop");
+
+    const pkg = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
+    assert.equal(pkg.name, "my-shop");
+    for (const name of ["next", "react", "lucide-react", "recharts", "clsx", "tailwind-merge", "sonner"]) {
+      assert.ok(pkg.dependencies[name], `package.json lists ${name}`);
+    }
+    assert.deepEqual(Object.keys(pkg.dependencies), Object.keys(pkg.dependencies).toSorted(), "dependencies are sorted");
+
+    const config = JSON.parse(await readFile(join(app, "blox.json"), "utf8"));
+    assert.equal(config.css, "app/globals.css");
+    assert.equal(config.aliases.ui, "@/components/ui");
+    for (const file of ["app/(dashboard)/page.tsx", "lib/data.ts", "lib/cn.ts", "styles/blox.css", "components/ui/data-table.tsx"]) {
+      assert.ok(existsSync(join(app, file)), `${file} exists`);
+    }
+    assert.match(await readFile(join(app, "components/ui/button.tsx"), "utf8"), /from "@\/lib\/cn"/);
+
+    // Adding more components later works as in any Blox UI project.
+    const more = blox(app, "add", "calendar");
+    assert.equal(more.code, 0, more.output);
+    assert.ok(existsSync(join(app, "components/ui/calendar.tsx")));
+  });
+
+  test("--dry-run writes nothing", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    const { code, output } = blox(scratchRoot, "create", "dry-app", "--template", "dashboard", "--dry-run");
+    assert.equal(code, 0, output);
+    assert.match(output, /would create\s+21 app files/);
+    assert.equal(existsSync(join(scratchRoot, "dry-app")), false);
+  });
+
+  test("explains what is missing or wrong", async () => {
+    await mkdir(join(scratchRoot, "taken"), { recursive: true });
+    await writeFile(join(scratchRoot, "taken/notes.txt"), "mine");
+    assert.match(blox(scratchRoot, "create").output, /Name the folder/);
+    assert.match(blox(scratchRoot, "create", "x").output, /Choose a template with --template: dashboard/);
+    assert.match(blox(scratchRoot, "create", "x", "--template", "blog").output, /no "blog" template\. Choose one of: dashboard/);
+    assert.match(blox(scratchRoot, "create", "taken", "--template", "dashboard").output, /taken already exists and is not empty/);
+    assert.equal(await readFile(join(scratchRoot, "taken/notes.txt"), "utf8"), "mine");
+  });
+
+  test("add refuses a template and points to create", async () => {
+    const cwd = await createProject("add-template", { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+    const { code, output } = blox(cwd, "add", "template-dashboard");
+    assert.notEqual(code, 0);
+    assert.match(output, /is a whole app\. Start one with "blox create my-app --template dashboard"/);
+  });
+
+  test("packageNameFor makes a valid package name", () => {
+    assert.equal(packageNameFor("My Shop"), "my-shop");
+    assert.equal(packageNameFor("_Admin!!"), "admin");
+    assert.equal(packageNameFor("???"), "blox-app");
   });
 });
 

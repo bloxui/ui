@@ -4,7 +4,16 @@ Adds [Blox UI](https://bloxui-kit.vercel.app) components to your project. The CL
 
 Requires Node 18.17 or later, React 18 or 19, and Tailwind CSS v4.
 
-## Set up
+## Start a new app
+
+```bash
+npx @bloxui/cli create my-app --template dashboard
+npx @bloxui/cli create my-app --template dashboard --theme "<theme builder link>"
+```
+
+Makes a Next.js app in `my-app` from a [template](https://bloxui-kit.vercel.app/templates): every page, component and helper is a file in your project, the packages are in `package.json`, and they are installed for you. `blox add` works in it as in any project.
+
+## Set up an existing project
 
 Run this in your project's root folder:
 
@@ -59,7 +68,8 @@ The theme goes in `styles/blox-theme.css`, imported right after `blox.css` so it
 | `--dry-run` | Show what would change, write nothing |
 | `--no-install` | Skip installing packages and print the command instead |
 | `--force` | `init`: recreate `blox.json` |
-| `--theme <link>` | `init`: also use a theme from the theme builder |
+| `--theme <link>` | `init`, `create`: also use a theme from the theme builder |
+| `--template <name>` | `create`: the template to start from |
 | `--registry <url>` | Use another registry, a URL or a local folder |
 | `--cwd <path>` | Run in another folder |
 

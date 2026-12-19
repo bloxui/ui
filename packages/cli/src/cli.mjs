@@ -6,11 +6,12 @@
  *   blox add --all            add every component
  *   blox list                 show what the registry offers
  *   blox theme <link>         use a theme made in the theme builder
+ *   blox create my-app --template dashboard   start a new app from a template
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync, statSync } from "node:fs";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import {
   adaptStarterStyles,
@@ -34,6 +35,7 @@ Commands:
   add <names...>    Add components or blocks and everything they need
   list              List what the registry offers
   theme <link>      Use a theme from the theme builder (https://bloxui-kit.vercel.app/themes)
+  create <folder>   Start a new Next.js app from a template (--template dashboard)
 
 Options:
   --all             add: every component (blocks excluded)
@@ -41,7 +43,8 @@ Options:
   --dry-run         Show what would change without writing anything
   --no-install      Skip installing npm packages (print the command instead)
   --force           init: recreate ${CONFIG_FILE} even if it exists
-  --theme <link>    init: also use a theme from the theme builder
+  --theme <link>    init, create: also use a theme from the theme builder
+  --template <name> create: the template to start from
   --registry <url>  Registry URL or local folder (default: ${DEFAULT_REGISTRY})
   --cwd <path>      Project folder (default: current folder)
   -h, --help        Show this help
@@ -57,7 +60,7 @@ export function parseArgs(argv) {
     if (arg === "-h" || arg === "--help") options.help = true;
     else if (arg === "--no-install") options.install = false;
     else if (flags[arg]) options[flags[arg]] = true;
-    else if (arg === "--registry" || arg === "--cwd" || arg === "--theme") {
+    else if (arg === "--registry" || arg === "--cwd" || arg === "--theme" || arg === "--template") {
       const value = argv[index + 1];
       if (!value || value.startsWith("-")) throw new CliError(`${arg} needs a value.`);
       options[arg.slice(2)] = value;
@@ -149,6 +152,11 @@ async function installItems(names, { registry, config, cwd, overwrite, dryRun })
     pending = pending.filter((name) => !itemsByName[name]);
   }
 
+  for (const name of names) {
+    if (itemsByName[name].type === "template") {
+      throw new CliError(`"${name}" is a whole app. Start one with "blox create my-app --template ${name.replace(/^template-/, "")}".`);
+    }
+  }
   const ordered = resolveItems(names, itemsByName);
   const where = placement(config, cwd);
   const results = [];
@@ -289,6 +297,94 @@ async function theme(options, cwd) {
   await writeTheme(css, { config, cwd, dryRun: options.dryRun });
 }
 
+/** Where `create` puts things: the layout a fresh Next.js app without src/ has. */
+const TEMPLATE_CONFIG = {
+  aliases: { ui: "@/components/ui", lib: "@/lib", blocks: "@/components/blocks" },
+  dirs: { ui: "components/ui", lib: "lib", blocks: "components/blocks", styles: "styles" },
+  css: "app/globals.css",
+};
+
+/** A folder name as an npm package name: "My App" → "my-app". */
+export function packageNameFor(folder) {
+  const name = folder
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[._-]+|[-]+$/g, "");
+  return name || "blox-app";
+}
+
+async function create(options, cwd) {
+  const [folder] = options._;
+  if (!folder) throw new CliError('Name the folder for the new app, e.g. "blox create my-app --template dashboard".');
+  const registry = createRegistry(options.registry ?? DEFAULT_REGISTRY);
+  const index = await registry.index();
+  const templates = index.items.filter((item) => item.type === "template").map((item) => item.name.replace(/^template-/, ""));
+  if (!options.template) {
+    throw new CliError(`Choose a template with --template: ${templates.join(", ")}.`);
+  }
+  if (!templates.includes(options.template)) {
+    throw new CliError(`There is no "${options.template}" template. Choose one of: ${templates.join(", ")}.`);
+  }
+
+  const target = join(cwd, folder);
+  if (existsSync(target) && (!statSync(target).isDirectory() || (await readdir(target)).length > 0)) {
+    throw new CliError(`${folder} already exists and is not empty. Choose a new folder name.`);
+  }
+
+  // Everything that can fail on the network happens before anything is written.
+  const template = await registry.item(`template-${options.template}`);
+  const themeCss = options.theme ? await fetchTheme(options.theme) : null;
+
+  log.out(`Creating ${template.title} in ${folder}`);
+  const config = { registry: options.registry ?? DEFAULT_REGISTRY, ...TEMPLATE_CONFIG };
+  let pkg;
+  for (const file of template.files) {
+    if (file.path === "package.json") {
+      pkg = JSON.parse(file.content);
+      pkg.name = packageNameFor(posix.basename(folder.split("\\").join("/")));
+      continue;
+    }
+    if (!options.dryRun) {
+      await mkdir(dirname(join(target, file.path)), { recursive: true });
+      await writeFile(join(target, file.path), file.content);
+    }
+  }
+  log.step(`${(options.dryRun ? "would create" : "created").padEnd(12)} ${template.files.length} app files`);
+  if (!options.dryRun) await writeConfig(target, config);
+
+  const { results, dependencies } = await installItems([...index.init, ...template.registryDependencies], {
+    registry,
+    config,
+    cwd: target,
+    overwrite: false,
+    dryRun: options.dryRun,
+  });
+  log.step(`${(options.dryRun ? "would add" : "added").padEnd(12)} ${results.length} Blox UI files (components, helpers and the theme)`);
+
+  // The components' packages go into package.json, so one install sets everything up.
+  pkg.dependencies = Object.fromEntries(
+    Object.entries({ ...dependencies, ...pkg.dependencies }).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  if (!options.dryRun) await writeFile(join(target, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
+
+  if (themeCss) {
+    // Read from the template, not the disk, so --dry-run works before anything exists.
+    const stylesheet = template.files.find((file) => file.path === config.css)?.content;
+    await writeTheme(themeCss, { config, cwd: target, dryRun: options.dryRun, stylesheet });
+  }
+
+  const manager = detectPackageManager(cwd);
+  const run = manager === "npm" ? "npm run dev" : `${manager} dev`;
+  if (options.install && !options.dryRun) {
+    log.out(`\nInstalling packages with ${manager}…`);
+    const result = spawnSync(manager, ["install"], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
+    if (result.status !== 0) throw new CliError(`Installing packages failed. Run it yourself:\n  cd ${folder}\n  ${manager} install`);
+    log.out(`\nDone. Start it with:\n  cd ${folder}\n  ${run}`);
+  } else {
+    log.out(`\nDone. Install and start it with:\n  cd ${folder}\n  ${manager} install\n  ${run}`);
+  }
+}
+
 async function init(options, cwd) {
   const existing = await readConfig(cwd).catch(() => null);
   if (existing && !options.force) {
@@ -405,7 +501,7 @@ export async function run(argv) {
     return;
   }
   const cwd = options.cwd ? join(process.cwd(), options.cwd) : process.cwd();
-  const commands = { init, add, list, theme };
+  const commands = { init, add, list, theme, create };
   if (!commands[command]) throw new CliError(`Unknown command "${command}". Run "blox --help".`);
   await commands[command](options, cwd);
 }
