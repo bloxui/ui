@@ -21,7 +21,9 @@ When building UI with Blox UI:
 3. Add components with the command from get_install_command, rather than writing their files by hand. If the project has no blox.json yet, follow get_setup_instructions first.
 4. Import them from the project's components folder, usually "@/components/ui/<name>".
 
-To start a new app rather than add to one, search for a template (e.g. "dashboard template" or "landing template") and use the create command its docs give.`;
+To start a new app rather than add to one, search for a template (e.g. "dashboard template" or "landing template") and use the create command its docs give.
+
+To bring components the project already has up to date, run "npx @bloxui/cli@latest diff" to see what changed, then "npx @bloxui/cli@latest update" (or "update <name>"). It keeps the user's own edits; resolve any <<<<<<< conflict markers it leaves.`;
 
 const name = z.string().min(1).describe('Registry name, e.g. "button", "data-table" or "block-login".');
 const packageManager = z.enum(PACKAGE_MANAGERS).optional().describe("The project's package manager. Default npm.");

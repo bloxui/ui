@@ -17,6 +17,11 @@ npx @bloxui/cli add --all`,
   list: "npx @bloxui/cli list",
   theme: `npx @bloxui/cli theme "https://bloxui-kit.vercel.app/themes?hue=150&gray=stone"
 npx @bloxui/cli init --theme "<link>"`,
+  diff: `npx @bloxui/cli diff
+npx @bloxui/cli diff button`,
+  update: `npx @bloxui/cli update
+npx @bloxui/cli update button dialog
+npx @bloxui/cli update --dry-run`,
   create: `npx @bloxui/cli create my-app --template dashboard
 npx @bloxui/cli create my-site --template landing
 npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
@@ -30,7 +35,7 @@ npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
 
 const options = [
   ["--overwrite", "Replace files that already exist."],
-  ["--dry-run", "Show what would change without writing anything."],
+  ["--dry-run", "Show what would change without writing anything, also for update."],
   ["--no-install", "Skip installing packages and print the command instead."],
   ["--force", "init: recreate blox.json."],
   ["--theme <link>", "init, create: also use a theme from the theme builder."],
@@ -46,6 +51,8 @@ export default async function CliPage() {
     list: await highlight(snippets.list, "bash"),
     theme: await highlight(snippets.theme, "bash"),
     create: await highlight(snippets.create, "bash"),
+    diff: await highlight(snippets.diff, "bash"),
+    update: await highlight(snippets.update, "bash"),
     config: await highlight(snippets.config, "json"),
   };
 
@@ -76,6 +83,36 @@ export default async function CliPage() {
           Each component brings the components and helpers it uses. A file you have changed is left alone unless you
           pass <Code>--overwrite</Code>, and packages your project already lists keep their version.
         </P>
+      </Section>
+
+      <Section>
+        <H2 id="diff">diff</H2>
+        <CodeBlock html={html.diff} code={snippets.diff} />
+        <P>
+          Components are your files, so fixes and improvements in Blox UI don&apos;t reach them on their own.{" "}
+          <Code>diff</Code> checks every component, block and helper in your project against the latest version and
+          lists the ones that changed. Name a component to also see the exact lines an update would change.
+        </P>
+      </Section>
+
+      <Section>
+        <H2 id="update">update</H2>
+        <CodeBlock html={html.update} code={snippets.update} />
+        <P>
+          Brings in the latest versions, of everything or only the components you name, and keeps the changes you made.
+          It works out which version each file started from:
+        </P>
+        <List>
+          <li>A file you haven&apos;t changed is replaced with the latest version.</li>
+          <li>A file you changed gets Blox UI&apos;s changes merged in around yours.</li>
+          <li>
+            Where you and Blox UI changed the same lines, both versions are kept between <Code>{"<<<<<<<"}</Code> and{" "}
+            <Code>{">>>>>>>"}</Code> markers, as in a git merge: keep what you want and delete the markers.
+          </li>
+          <li>A file that doesn&apos;t match any Blox UI version is left alone.</li>
+          <li>Components and packages the new versions need are added.</li>
+        </List>
+        <P>Commit your work first, so you can review the update as a diff and undo it if you need to.</P>
       </Section>
 
       <Section>

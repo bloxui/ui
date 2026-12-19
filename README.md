@@ -86,6 +86,8 @@ Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` make
 | `npx @bloxui/cli list` | Show everything available |
 | `npx @bloxui/cli theme "<link>"` | Use a theme from the [theme builder](https://bloxui-kit.vercel.app/themes) |
 | `npx @bloxui/cli create my-app --template dashboard` | Start a new Next.js app from a [template](https://bloxui-kit.vercel.app/templates) |
+| `npx @bloxui/cli diff` | See which of your components Blox UI has changed since you added them |
+| `npx @bloxui/cli update` | Bring in the latest versions, keeping the changes you made |
 
 Useful options: `--dry-run` to preview changes, `--overwrite` to replace files you already have, `--no-install` to skip installing packages. A file you have changed is never overwritten without `--overwrite`. See the [CLI guide](https://bloxui-kit.vercel.app/docs/cli) for everything else.
 

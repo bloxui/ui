@@ -44,6 +44,19 @@ Each component brings the other components and helpers it uses. A file you have 
 
 Browse every component with live examples at [bloxui-kit.vercel.app](https://bloxui-kit.vercel.app/docs/components/button).
 
+## Keep components up to date
+
+Your components are your files, so fixes in Blox UI don't reach them on their own. Check and update them:
+
+```bash
+npx @bloxui/cli diff                # what has changed since you added your components
+npx @bloxui/cli diff button         # the exact lines an update would change
+npx @bloxui/cli update              # update everything, keeping your own edits
+npx @bloxui/cli update button       # or only what you name
+```
+
+A file you haven't changed is replaced. A file you changed gets Blox UI's changes merged in around yours. Where you both changed the same lines, both versions are kept between `<<<<<<<` and `>>>>>>>` markers, as in a git merge. A file that doesn't match any Blox UI version is left alone. Commit first, so you can review the update.
+
 ## See what is available
 
 ```bash

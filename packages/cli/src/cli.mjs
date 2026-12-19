@@ -7,6 +7,8 @@
  *   blox list                 show what the registry offers
  *   blox theme <link>         use a theme made in the theme builder
  *   blox create my-app --template dashboard   start a new app from a template
+ *   blox diff                 see which components have changed since you added them
+ *   blox update button        bring in the latest version, keeping your own edits
  */
 
 import { spawnSync } from "node:child_process";
@@ -26,6 +28,7 @@ import {
   relativeImport,
   writeConfig,
 } from "./project.mjs";
+import { closestVersion, CONFLICT_START, distance, mergeThreeWay, toLines, unifiedDiff } from "./merge.mjs";
 import { applyAliases, collectDependencies, resolveItems } from "./registry.mjs";
 
 const HELP = `Usage: blox <command> [options]
@@ -36,6 +39,8 @@ Commands:
   list              List what the registry offers
   theme <link>      Use a theme from the theme builder (https://bloxui-kit.vercel.app/themes)
   create <folder>   Start a new Next.js app from a template (--template dashboard)
+  diff [names...]   Show what has changed in Blox UI since you added your components
+  update [names...] Bring in the latest versions, keeping the changes you made
 
 Options:
   --all             add: every component (blocks excluded)
@@ -102,6 +107,10 @@ export function createRegistry(source) {
       const index = await load("index.json");
       if (!index) throw new CliError(`No registry found at ${source}.`);
       return index;
+    },
+    /** Every version each of an item's files has had, oldest first, or null if the registry has none. */
+    async history(name) {
+      return load(`history/${name}.json`);
     },
     async item(name) {
       const item = await load(`${name}.json`);
@@ -477,6 +486,201 @@ async function add(options, cwd) {
   if (skipped > 0) log.out(`\n${skipped} file${skipped === 1 ? " was" : "s were"} left as they are because you changed them. Use --overwrite to replace.`);
 }
 
+/** Below this share of lines in common with every Blox UI version, a file is taken to be the user's own. */
+const MIN_SIMILARITY = 0.5;
+
+/**
+ * Compares one installed file with the registry. States:
+ *   current    the same as the latest version
+ *   outdated   untouched since it was added, and Blox UI has changed it since
+ *   modified   changed in the project only: there is nothing new to bring in
+ *   merge      changed in the project and in Blox UI: the update merges both
+ *   unknown    no earlier version to compare with, or not a Blox UI file at all
+ *   missing    in the latest version but not in the project
+ */
+export function checkFile({ local, latest, versions }) {
+  if (local === null) return { state: "missing", result: latest };
+  if (local === latest) return { state: "current", result: latest };
+  if (versions.length === 0) return { state: "unknown", result: null, reason: "the registry has no earlier versions to compare with" };
+  const base = closestVersion(local, versions);
+  const lines = Math.max(toLines(local).length, toLines(base).length, 1);
+  if (distance(local, base) / (2 * lines) > 1 - MIN_SIMILARITY) {
+    return { state: "unknown", result: null, reason: "doesn't match any Blox UI version" };
+  }
+  if (local === base) return { state: "outdated", result: latest };
+  if (base === latest) return { state: "modified", result: null };
+  const merged = mergeThreeWay(base, local, latest);
+  if (merged.text === local) return { state: "modified", result: null };
+  return { state: "merge", result: merged.text, conflicts: merged.conflicts };
+}
+
+/** Every file of the named items (or of everything installed) as it is in the project and in the registry. */
+async function compareInstalled(names, { registry, config, cwd }) {
+  const index = await registry.index();
+  const where = placement(config, cwd);
+  const targetOf = (type, path) => join(where[type].dir, posix.basename(path));
+  const installed = index.items.filter(
+    (item) => item.type !== "template" && item.files.some((path) => existsSync(targetOf(item.type, path))),
+  );
+
+  let chosen = installed;
+  if (names.length > 0) {
+    const known = new Set(index.items.map((item) => item.name));
+    for (const name of names) {
+      if (!known.has(name)) throw new CliError(`"${name}" is not in the registry. Run "blox list" to see what is.`);
+      if (!installed.some((item) => item.name === name)) throw new CliError(`${name} is not in this project. Add it with "blox add ${name}".`);
+    }
+    chosen = installed.filter((item) => names.includes(item.name));
+  }
+
+  const files = [];
+  await Promise.all(
+    chosen.map(async (summary) => {
+      const [item, history] = await Promise.all([registry.item(summary.name), registry.history(summary.name)]);
+      const aliases = where.aliasesFor(item.type);
+      const inProject = (content) => (item.type === "style" ? content : applyAliases(content, aliases));
+      for (const file of item.files) {
+        const target = targetOf(item.type, file.path);
+        const local = existsSync(target) ? (await readFile(target, "utf8")).replace(/\r\n/g, "\n") : null;
+        const latest = inProject(file.content);
+        const versions = (history?.files?.[file.path] ?? []).map(inProject);
+        files.push({
+          item,
+          target,
+          path: posix.relative(cwd.split("\\").join("/"), target.split("\\").join("/")),
+          local,
+          ...checkFile({ local, latest, versions }),
+        });
+      }
+    }),
+  );
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  return { files, installed: chosen, installedNames: new Set(installed.map((item) => item.name)) };
+}
+
+const color = (code) => (text) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text);
+const paint = { red: color(31), green: color(32), yellow: color(33), cyan: color(36), dim: color(2) };
+
+function printDiff(text) {
+  for (const line of text.trimEnd().split("\n")) {
+    if (line.startsWith("+++") || line.startsWith("---")) log.out(paint.dim(line));
+    else if (line.startsWith("@@")) log.out(paint.cyan(line));
+    else if (line.startsWith("+")) log.out(paint.green(line));
+    else if (line.startsWith("-")) log.out(paint.red(line));
+    else log.out(line);
+  }
+}
+
+const STATES = {
+  outdated: "update",
+  merge: "update, keeps your changes",
+  missing: "new file",
+  modified: "your changes only",
+  unknown: "can't compare",
+};
+
+async function diff(options, cwd) {
+  const config = await readConfig(cwd);
+  if (!config) throw new CliError(`No ${CONFIG_FILE} found. Run "blox init" first.`);
+  const registry = createRegistry(options.registry ?? config.registry ?? DEFAULT_REGISTRY);
+  const { files, installed } = await compareInstalled(options._, { registry, config, cwd });
+  if (installed.length === 0) {
+    log.out('No Blox UI components in this project yet. Add one with "blox add button".');
+    return;
+  }
+
+  const changed = files.filter((file) => file.state !== "current");
+  log.out(`Checked ${installed.length} item${installed.length === 1 ? "" : "s"} (${files.length} files) against Blox UI.`);
+  if (changed.length === 0) {
+    log.out("\nEverything is up to date.");
+    return;
+  }
+
+  log.out("");
+  const width = Math.max(...changed.map((file) => STATES[file.state].length));
+  for (const file of changed) {
+    const conflicts = file.conflicts ? paint.yellow(` (${file.conflicts} conflict${file.conflicts === 1 ? "" : "s"} to resolve)`) : "";
+    log.step(`${STATES[file.state].padEnd(width)}  ${file.path}${conflicts}`);
+  }
+
+  // Named items also show what an update would change in each file.
+  if (options._.length > 0) {
+    for (const file of changed) {
+      if (file.result === null) continue;
+      log.out("");
+      printDiff(unifiedDiff(file.local ?? "", file.result, { from: file.local === null ? "/dev/null" : file.path, to: `${file.path} (after update)` }));
+    }
+  }
+
+  const updatable = changed.filter((file) => file.result !== null);
+  const unknown = changed.filter((file) => file.state === "unknown");
+  log.out("");
+  if (updatable.length > 0) {
+    const names = [...new Set(updatable.map((file) => file.item.name))];
+    log.out(`${updatable.length} file${updatable.length === 1 ? "" : "s"} can be updated. Run "blox update" to update them${options._.length ? "" : `, or "blox diff ${names[0]}" to see the changes first`}.`);
+  } else if (changed.some((file) => file.state === "modified")) {
+    log.out("Nothing to update: the only differences are your own changes.");
+  }
+  for (const file of unknown) {
+    log.out(`${file.path} is left alone: ${file.reason}. "blox add ${file.item.name} --overwrite" replaces it with the latest version.`);
+  }
+}
+
+async function update(options, cwd) {
+  const config = await readConfig(cwd);
+  if (!config) throw new CliError(`No ${CONFIG_FILE} found. Run "blox init" first.`);
+  const registry = createRegistry(options.registry ?? config.registry ?? DEFAULT_REGISTRY);
+  const { files, installed, installedNames } = await compareInstalled(options._, { registry, config, cwd });
+  if (installed.length === 0) {
+    log.out('No Blox UI components in this project yet. Add one with "blox add button".');
+    return;
+  }
+
+  const verbs = options.dryRun
+    ? { outdated: "would update", merge: "would merge", missing: "would create" }
+    : { outdated: "updated", merge: "merged", missing: "created" };
+  const toWrite = files.filter((file) => file.result !== null && file.state !== "current");
+  log.out(`Updating ${installed.length} item${installed.length === 1 ? "" : "s"}`);
+  for (const file of toWrite) {
+    if (!options.dryRun) {
+      await mkdir(dirname(file.target), { recursive: true });
+      await writeFile(file.target, file.result);
+    }
+    const note =
+      file.state === "merge"
+        ? file.conflicts
+          ? paint.yellow(` (${file.conflicts} conflict${file.conflicts === 1 ? "" : "s"} to resolve)`)
+          : " (kept your changes)"
+        : "";
+    log.step(`${verbs[file.state].padEnd(12)} ${file.path}${note}`);
+  }
+  const current = files.filter((file) => file.state === "current" || file.state === "modified").length;
+  if (current > 0) log.step(`${"up to date".padEnd(12)} ${current} file${current === 1 ? "" : "s"}`);
+  const unknown = files.filter((file) => file.state === "unknown");
+  for (const file of unknown) log.step(`${"left alone".padEnd(12)} ${file.path} (${file.reason})`);
+
+  // Newer versions may need components or packages the project does not have yet.
+  const items = await Promise.all(installed.map((item) => registry.item(item.name)));
+  const missing = [...new Set(items.flatMap((item) => item.registryDependencies))].filter((name) => !installedNames.has(name));
+  let dependencies = Object.assign({}, ...items.map((item) => item.dependencies));
+  if (missing.length > 0) {
+    const added = await installItems(missing, { registry, config, cwd, overwrite: false, dryRun: options.dryRun });
+    log.out(`\nThe new versions also need ${missing.join(", ")}:`);
+    reportFiles(added.results, options.dryRun);
+    dependencies = { ...dependencies, ...added.dependencies };
+  }
+  await installDependencies(dependencies, { cwd, install: options.install, dryRun: options.dryRun });
+
+  const conflicted = toWrite.filter((file) => file.conflicts);
+  if (toWrite.length === 0 && missing.length === 0) log.out("\nEverything is up to date.");
+  if (conflicted.length > 0) {
+    log.out(
+      `\nYou and Blox UI changed the same lines in ${conflicted.length === 1 ? "one file" : `${conflicted.length} files`}. Both versions are kept between ${CONFLICT_START.split(" ")[0]} and >>>>>>> markers: choose what to keep, then delete the markers.`,
+    );
+  }
+}
+
+
 async function list(options, cwd) {
   const config = await readConfig(cwd).catch(() => null);
   const registry = createRegistry(options.registry ?? config?.registry ?? DEFAULT_REGISTRY);
@@ -501,7 +705,7 @@ export async function run(argv) {
     return;
   }
   const cwd = options.cwd ? join(process.cwd(), options.cwd) : process.cwd();
-  const commands = { init, add, list, theme, create };
+  const commands = { init, add, list, theme, create, diff, update };
   if (!commands[command]) throw new CliError(`Unknown command "${command}". Run "blox --help".`);
   await commands[command](options, cwd);
 }

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -34,6 +34,12 @@ function blox(cwd, ...args) {
     cwd,
     encoding: "utf8",
   });
+  return { code: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+/** Runs the CLI against another registry, such as a newer copy made by a test. */
+function bloxWith(registryPath, cwd, ...args) {
+  const result = spawnSync(process.execPath, [bin, ...args, "--registry", registryPath, "--no-install"], { cwd, encoding: "utf8" });
   return { code: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -355,6 +361,127 @@ describe("blox theme", () => {
     assert.equal(first.css, '@import "tailwindcss";\n@import "../styles/blox.css";\n@import "../styles/blox-theme.css";\nbody {}\n');
     assert.equal(addImportAfter(first.css, "../styles/blox.css", "../styles/blox-theme.css").changed, false);
     assert.match(addImportAfter("body {}", "../styles/blox.css", "x.css").reason, /no import of/);
+  });
+});
+
+describe("blox diff and blox update", () => {
+  // A copy of the registry with a newer button: a reworded comment near the end, and a new
+  // import that needs a component the project does not have yet.
+  const newer = join(scratchRoot, "newer-registry");
+  const comment = "{/* An icon-only button swaps its icon for the spinner instead of showing both. */}";
+  const newComment = "{/* An icon-only button shows just the spinner while it loads. */}";
+  let original;
+
+  before(async () => {
+    await cp(registry, newer, { recursive: true });
+    const item = JSON.parse(await readFile(join(newer, "button.json"), "utf8"));
+    original = item.files[0].content;
+    assert.ok(original.includes(comment));
+    const content = original
+      .replace(comment, newComment)
+      .replace('import { Spinner } from "~ui/spinner";', 'import { Spinner } from "~ui/spinner";\nimport { Kbd } from "~ui/kbd";\n\nexport type ButtonShortcut = React.ComponentProps<typeof Kbd>;');
+    item.files[0].content = content;
+    item.registryDependencies = [...item.registryDependencies, "kbd"];
+    await writeFile(join(newer, "button.json"), JSON.stringify(item));
+    const history = JSON.parse(await readFile(join(newer, "history/button.json"), "utf8"));
+    history.files["ui/button.tsx"].push(content);
+    await writeFile(join(newer, "history/button.json"), JSON.stringify(history));
+  });
+
+  async function projectWithButton(name) {
+    const cwd = await createProject(name, { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+    assert.equal(blox(cwd, "add", "button").code, 0);
+    return { cwd, file: join(cwd, "src/components/ui/button.tsx") };
+  }
+
+  test("says when everything is up to date", async () => {
+    const { cwd } = await projectWithButton("update-current");
+    const { code, output } = blox(cwd, "diff");
+    assert.equal(code, 0, output);
+    assert.match(output, /Checked \d+ items/);
+    assert.match(output, /Everything is up to date\./);
+  });
+
+  test("replaces a file nobody changed, and adds what the new version needs", async () => {
+    const { cwd, file } = await projectWithButton("update-untouched");
+    const diff = bloxWith(newer, cwd, "diff");
+    assert.equal(diff.code, 0, diff.output);
+    assert.match(diff.output, /update\s+src\/components\/ui\/button\.tsx/);
+    assert.match(diff.output, /Run "blox update" to update them, or "blox diff button" to see the changes first/);
+
+    const shown = bloxWith(newer, cwd, "diff", "button");
+    assert.match(shown.output, /\n-\s+\{\/\* An icon-only button swaps/);
+    assert.match(shown.output, /\n\+\s+\{\/\* An icon-only button shows just the spinner/);
+    assert.match(shown.output, /\n\+import \{ Kbd \} from "@\/components\/ui\/kbd";/);
+
+    const dry = bloxWith(newer, cwd, "update", "--dry-run");
+    assert.match(dry.output, /would update\s+src\/components\/ui\/button\.tsx/);
+    assert.ok((await readFile(file, "utf8")).includes(comment), "--dry-run writes nothing");
+    assert.equal(existsSync(join(cwd, "src/components/ui/kbd.tsx")), false);
+
+    const { code, output } = bloxWith(newer, cwd, "update");
+    assert.equal(code, 0, output);
+    assert.match(output, /updated\s+src\/components\/ui\/button\.tsx/);
+    assert.match(output, /The new versions also need kbd/);
+    const updated = await readFile(file, "utf8");
+    assert.ok(updated.includes(newComment));
+    assert.match(updated, /from "@\/components\/ui\/kbd"/);
+    assert.ok(existsSync(join(cwd, "src/components/ui/kbd.tsx")));
+    assert.match(bloxWith(newer, cwd, "diff").output, /Everything is up to date\./);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
+  });
+
+  test("keeps the project's own changes while bringing in Blox UI's", async () => {
+    const { cwd, file } = await projectWithButton("update-merge");
+    const mine = (await readFile(file, "utf8")).replace("whitespace-nowrap font-medium select-none", "whitespace-nowrap font-semibold select-none");
+    await writeFile(file, mine);
+
+    assert.match(blox(cwd, "diff").output, /Nothing to update: the only differences are your own changes\./);
+    assert.match(bloxWith(newer, cwd, "diff").output, /update, keeps your changes\s+src\/components\/ui\/button\.tsx/);
+
+    const { code, output } = bloxWith(newer, cwd, "update", "button");
+    assert.equal(code, 0, output);
+    assert.match(output, /merged\s+src\/components\/ui\/button\.tsx \(kept your changes\)/);
+    const merged = await readFile(file, "utf8");
+    assert.ok(merged.includes("font-semibold select-none"), "keeps the project's change");
+    assert.ok(merged.includes(newComment), "brings in Blox UI's change");
+    assert.match(bloxWith(newer, cwd, "diff").output, /Nothing to update/);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
+  });
+
+  test("keeps both versions between markers when both changed the same lines", async () => {
+    const { cwd, file } = await projectWithButton("update-conflict");
+    await writeFile(file, (await readFile(file, "utf8")).replace(comment, "{/* Our own note about loading. */}"));
+
+    assert.match(bloxWith(newer, cwd, "diff").output, /button\.tsx \(1 conflict to resolve\)/);
+    const { code, output } = bloxWith(newer, cwd, "update");
+    assert.equal(code, 0, output);
+    assert.match(output, /merged\s+src\/components\/ui\/button\.tsx \(1 conflict to resolve\)/);
+    assert.match(output, /You and Blox UI changed the same lines in one file/);
+    const merged = await readFile(file, "utf8");
+    assert.match(merged, /<<<<<<< your version\n\s+\{\/\* Our own note about loading\. \*\/\}\n=======\n\s+\{\/\* An icon-only button shows just the spinner while it loads\. \*\/\}\n>>>>>>> Blox UI\n/);
+    assert.match(merged, /from "@\/components\/ui\/kbd"/, "takes the rest of the update");
+  });
+
+  test("leaves alone a file that is not from Blox UI", async () => {
+    const { cwd, file } = await projectWithButton("update-foreign");
+    const theirs = 'export function Button() {\n  return <button type="button">Mine</button>;\n}\n';
+    await writeFile(file, theirs);
+    const { code, output } = bloxWith(newer, cwd, "update");
+    assert.equal(code, 0, output);
+    assert.match(output, /left alone\s+src\/components\/ui\/button\.tsx \(doesn't match any Blox UI version\)/);
+    assert.equal(await readFile(file, "utf8"), theirs);
+  });
+
+  test("explains what is missing or wrong", async () => {
+    const { cwd } = await projectWithButton("update-errors");
+    assert.match(blox(cwd, "update", "dialog").output, /dialog is not in this project\. Add it with "blox add dialog"/);
+    assert.match(blox(cwd, "diff", "nope").output, /"nope" is not in the registry/);
+    const empty = await createProject("update-empty", { src: false, alias: true });
+    assert.match(blox(empty, "diff").output, /No blox\.json found/);
   });
 });
 
