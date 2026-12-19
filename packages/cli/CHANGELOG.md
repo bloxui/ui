@@ -1,5 +1,12 @@
 # @bloxui/cli
 
+## 0.1.0
+
+### Minor Changes
+
+- 1bc5387: Add `blox create <folder> --template dashboard`, which starts a whole Next.js app from a template: every page, component and helper in your project, packages listed in package.json, and an optional `--theme` link from the theme builder. `blox add` now explains that a template is started with `create`.
+- 5f55d7f: Add `theme <link>` and `init --theme <link>`, which add a theme made in the theme builder (https://bloxui-kit.vercel.app/themes). The theme is written to `blox-theme.css` next to `blox.css` and imported right after it, so it overrides the defaults; running it again with another link replaces it. Links that do not come from the theme builder are refused before anything is written.
+
 ## 0.0.2
 
 ### Patch Changes
