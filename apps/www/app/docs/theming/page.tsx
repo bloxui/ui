@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Button } from "@blox-ui/ui";
 import { CodeBlock } from "@/components/docs/code-block";
 import { Code, DocsHeader, H2, List, P, Section } from "@/components/docs/prose";
-import { ThemeCustomizer } from "@/components/docs/theme-customizer";
 import { highlight } from "@/lib/highlight";
 
 export const metadata: Metadata = {
@@ -22,6 +23,8 @@ const overrideExample = `@import "tailwindcss";
 
 const darkExample = `<html class="dark">`;
 
+const themeCommand = `npx @bloxui/cli@latest theme "https://bloxui-kit.vercel.app/themes?hue=150&strength=0.17&gray=stone"`;
+
 export default async function ThemingPage() {
   return (
     <div className="space-y-10">
@@ -32,8 +35,18 @@ export default async function ThemingPage() {
 
       <Section>
         <H2 id="customizer">Make a theme</H2>
-        <P>Pick a colour and corner radius, check it on real components in both themes, then copy the CSS.</P>
-        <ThemeCustomizer />
+        <P>
+          The theme builder sets the brand colour, grays, corners, font and shadows, shows them on real components and
+          screens in both modes, and gives you a link to share. Add a theme from its link with the CLI:
+        </P>
+        <CodeBlock html={await highlight(themeCommand, "bash")} code={themeCommand} />
+        <P>
+          It writes <Code>blox-theme.css</Code> next to <Code>blox.css</Code> and imports it right after, so the theme
+          overrides the defaults. Run it again with another link to switch themes.
+        </P>
+        <Button asChild>
+          <Link href="/themes">Open the theme builder</Link>
+        </Button>
       </Section>
 
       <Section>
@@ -56,6 +69,9 @@ export default async function ThemingPage() {
           <li>
             Shape: <Code>--bx-radius</Code>, <Code>--bx-shadow-raised</Code>, and <Code>--bx-ring</Code> for focus
             outlines.
+          </li>
+          <li>
+            Font: Tailwind’s <Code>--font-sans</Code>, which sets the page font and the <Code>font-sans</Code> utility.
           </li>
           <li>
             Charts: <Code>--bx-chart-1</Code> to <Code>--bx-chart-8</Code>, checked for colour-blind separation.

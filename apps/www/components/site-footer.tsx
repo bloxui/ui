@@ -23,6 +23,7 @@ const columns = [
       { href: "/docs/components/button", label: "Components" },
       { href: "/blocks", label: "Blocks" },
       { href: "/charts", label: "Charts" },
+      { href: "/themes", label: "Theme builder" },
       { href: "/showcase", label: "Showcase" },
       { href: "/status", label: "Status pages" },
     ],

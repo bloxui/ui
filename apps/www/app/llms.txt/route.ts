@@ -22,7 +22,8 @@ export function GET() {
     "",
     `- [Installation](${SITE}/docs/installation): set up a project`,
     `- [CLI](${SITE}/docs/cli): init, add, list and blox.json`,
-    `- [Theming](${SITE}/docs/theming): colour tokens, dark mode and the theme builder`,
+    `- [Theming](${SITE}/docs/theming): colour tokens and dark mode`,
+    `- [Theme builder](${SITE}/themes): make a theme and add it with \`npx @bloxui/cli theme <link>\``,
     `- [MCP server](${SITE}/docs/mcp): let AI coding tools find and add components`,
     "",
   ];

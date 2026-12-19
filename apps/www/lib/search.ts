@@ -19,9 +19,9 @@ export function getSearchItems(): SearchItem[] {
     { title: "Showcase", href: "/showcase", group: "Pages", keywords: ["examples", "all components"] },
     { title: "Blocks", href: "/blocks", group: "Pages", keywords: ["templates", "screens"] },
     { title: "Status pages", href: "/status", group: "Pages", keywords: ["404", "500", "error", "http"] },
-    { title: "Theme builder", href: "/docs/theming#customizer", group: "Pages", keywords: ["colors", "customize"] },
+    { title: "Theme builder", href: "/themes", group: "Pages", keywords: ["colors", "colours", "customize", "themes", "dark mode", "font", "radius"] },
     { title: "Installation", href: "/docs/installation", group: "Guides", keywords: ["setup", "install"] },
-    { title: "CLI", href: "/docs/cli", group: "Guides", keywords: ["init", "add", "command line"] },
+    { title: "CLI", href: "/docs/cli", group: "Guides", keywords: ["init", "add", "theme", "command line"] },
     { title: "MCP server", href: "/docs/mcp", group: "Guides", keywords: ["ai", "claude", "cursor", "copilot", "llms.txt"] },
     { title: "Theming", href: "/docs/theming", group: "Guides", keywords: ["dark mode", "tokens", "css variables"] },
     ...getComponentList().map((item) => ({

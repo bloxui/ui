@@ -7,7 +7,8 @@
     "build": "pnpm registry && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "registry": "node ../../scripts/build-registry.mjs"
+    "registry": "node ../../scripts/build-registry.mjs",
+    "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "@blox-ui/ui": "workspace:*",
