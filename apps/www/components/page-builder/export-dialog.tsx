@@ -12,14 +12,15 @@ import { DEFAULT_THEME, sameTheme, themeCss, themeQuery, type Theme } from "@/li
 /** Code with a copy button. Long lines wrap, so there is never a sideways scrollbar. */
 function CodePanel({ code, title, copyLabel, scroll }: { code: string; title: string; copyLabel: string; scroll?: boolean }) {
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-sunken">
+    <div className={cn("relative overflow-hidden rounded-lg border border-border bg-sunken", scroll ? "flex min-h-40 flex-col" : "shrink-0")}>
       <div className="border-b border-border px-4 py-2 font-mono text-xs text-muted">{title}</div>
       <CopyButton value={code} label={copyLabel} className="absolute top-1.5 right-2" />
       <pre
         className={cn(
           "p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
-          // Sized to the window, so the page's code is the only thing that scrolls. On phones the dialog scrolls instead.
-          scroll && "sm:max-h-[max(10rem,min(26rem,calc(100dvh-27rem)))] sm:overflow-y-auto",
+          // Takes the height the dialog has left, so the page's code is the only thing that
+          // scrolls and the dialog itself never does.
+          scroll && "min-h-0 overflow-y-auto",
         )}
       >
         {code}
@@ -101,8 +102,8 @@ export function ExportDialog({ page, theme, link, disabled }: { page: PageState;
           <DialogTitle>Use this page</DialogTitle>
           <DialogDescription>Start a new app with it, add it to your project, or copy the code.</DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          <Tabs defaultValue="cli" variant="pills" size="sm">
+        <DialogBody className="flex flex-col gap-4">
+          <Tabs defaultValue="cli" variant="pills" size="sm" className="min-h-0">
             <TabsList aria-label="How to use the page">
               <TabsTrigger value="cli">CLI</TabsTrigger>
               <TabsTrigger value="code">Code</TabsTrigger>
@@ -116,12 +117,12 @@ export function ExportDialog({ page, theme, link, disabled }: { page: PageState;
                 somewhere else.{hasTheme ? " Both commands also add your theme." : ""} The copy buttons copy the whole link.
               </p>
             </TabsContent>
-            <TabsContent value="code" className="space-y-3">
+            <TabsContent value="code" className="flex min-h-0 flex-col gap-3">
               {setup ? <CodePanel code={setup} title={hasTheme ? "First, add the blocks and the theme" : "First, add the blocks"} copyLabel="Copy commands" /> : null}
               <CodePanel code={pageCode(page)} title="app/page.tsx" copyLabel="Copy page code" scroll />
             </TabsContent>
           </Tabs>
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border pt-4">
             <Button variant="outline" tone="neutral" leftIcon={<StackBlitzIcon />} loading={opening} onClick={openStackBlitz}>
               Open in StackBlitz
             </Button>
