@@ -110,6 +110,7 @@ async function buildTemplate(name, meta, componentNames) {
     description: meta.description,
     category: meta.category,
     pages: meta.pages,
+    ...(meta.listed === false ? { listed: false } : {}),
     dependencies: {},
     registryDependencies: [...needs].sort(),
     files,

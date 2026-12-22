@@ -194,4 +194,12 @@ export const templates = {
       { title: "Contact", path: "/contact", description: "Contact details next to a validated form, with the plan chosen on the pricing page filled in." },
     ],
   },
+  // The base "blox create --page" builds on; not shown in the templates gallery.
+  starter: {
+    title: "Starter",
+    description: "A minimal Next.js app with Blox UI set up: the theme, dark mode and a home page to replace.",
+    category: "Templates",
+    listed: false,
+    pages: [{ title: "Home", path: "/", description: "A short welcome with where to go next." }],
+  },
 };

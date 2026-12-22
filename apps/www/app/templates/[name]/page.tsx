@@ -20,7 +20,9 @@ interface PageProps {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getTemplates().map((template) => ({ name: template.name }));
+  return getTemplates()
+    .filter((template) => template.listed)
+    .map((template) => ({ name: template.name }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

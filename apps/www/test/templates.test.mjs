@@ -22,8 +22,8 @@ function listFiles(dir, root = dir) {
   });
 }
 
-test("every template has pages, components and screenshots", () => {
-  const templates = getTemplates();
+test("every listed template has pages, components and screenshots", () => {
+  const templates = getTemplates().filter((template) => template.listed);
   assert.ok(templates.length > 0);
   for (const template of templates) {
     assert.ok(template.pages.length > 0, template.name);

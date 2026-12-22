@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function TemplatesPage() {
-  const templates = getTemplates();
+  const templates = getTemplates().filter((template) => template.listed);
   return (
     <>
       <SiteHeader />

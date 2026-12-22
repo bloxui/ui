@@ -16,6 +16,8 @@ interface RegistryItem {
   title?: string;
   description?: string;
   pages?: TemplatePage[];
+  /** False for a template the gallery leaves out, such as the starter. */
+  listed?: boolean;
   dependencies: Record<string, string>;
   registryDependencies: string[];
   files: { path: string; content: string }[];
@@ -42,11 +44,13 @@ export interface Template {
   entryFile: string;
   /** Where its sample data or copy lives, e.g. "lib/data.ts". */
   dataFile?: string;
+  /** Shown in the templates gallery. */
+  listed: boolean;
 }
 
 const readItem = (name: string): RegistryItem => JSON.parse(readFileSync(join(registryDir, `${name}.json`), "utf8"));
 
-/** Every template, in registry order. */
+/** Every template, in registry order, including ones the gallery leaves out. */
 export function getTemplates(): Template[] {
   const index = JSON.parse(readFileSync(join(registryDir, "index.json"), "utf8")) as { items: RegistryItem[] };
   return index.items
@@ -63,6 +67,7 @@ export function getTemplates(): Template[] {
         // The home page: app/page.tsx, or the one inside a route group like app/(site)/page.tsx.
         entryFile: paths.find((path) => /^app\/(\([^/]+\)\/)?page\.tsx$/.test(path)) ?? "app/layout.tsx",
         dataFile: paths.find((path) => /^lib\/(data|content)\.tsx?$/.test(path)),
+        listed: item.listed !== false,
       };
     });
 }

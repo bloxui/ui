@@ -1,0 +1,59 @@
+{
+  "name": "template-starter",
+  "type": "template",
+  "title": "Starter",
+  "description": "A minimal Next.js app with Blox UI set up: the theme, dark mode and a home page to replace.",
+  "category": "Templates",
+  "pages": [
+    {
+      "title": "Home",
+      "path": "/",
+      "description": "A short welcome with where to go next."
+    }
+  ],
+  "listed": false,
+  "dependencies": {},
+  "registryDependencies": [
+    "button",
+    "theme-provider",
+    "theme-script"
+  ],
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "node_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n.env*.local\n"
+    },
+    {
+      "path": "README.md",
+      "content": "# Blox UI starter\n\nA Next.js app with Blox UI set up: the theme, dark mode and the `cn` helper. Made with:\n\n```bash\nnpx @bloxui/cli create my-app --template starter\n```\n\nOr with a page from the page builder at https://bloxui-kit.vercel.app/builder:\n\n```bash\nnpx @bloxui/cli create my-site --page \"<page builder link>\"\n```\n\n## Run it\n\n```bash\nnpm install\nnpm run dev\n```\n\nOpen http://localhost:3000. Add components with `npx @bloxui/cli add button`, and keep them up to date with `npx @bloxui/cli update`.\n"
+    },
+    {
+      "path": "app/globals.css",
+      "content": "@import \"tailwindcss\";\n@import \"../styles/blox.css\";\n"
+    },
+    {
+      "path": "app/layout.tsx",
+      "content": "import type { Metadata } from \"next\";\nimport { ThemeProvider } from \"@/components/ui/theme-provider\";\nimport { themeScript } from \"@/lib/theme-script\";\nimport \"./globals.css\";\n\nexport const metadata: Metadata = {\n  title: \"My app\",\n  description: \"Made with Blox UI.\",\n};\n\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang=\"en\" suppressHydrationWarning>\n      <head>\n        {/* Applies the saved light or dark theme before the first paint. */}\n        <script dangerouslySetInnerHTML={{ __html: themeScript() }} />\n      </head>\n      <body className=\"min-h-dvh font-sans\">\n        <ThemeProvider>{children}</ThemeProvider>\n      </body>\n    </html>\n  );\n}\n"
+    },
+    {
+      "path": "app/page.tsx",
+      "content": "import { Button } from \"@/components/ui/button\";\n\nexport default function Page() {\n  return (\n    <main className=\"grid min-h-dvh place-items-center bg-bg p-6\">\n      <div className=\"max-w-md space-y-4 text-center\">\n        <h1 className=\"text-3xl font-bold tracking-tight\">Your app is ready</h1>\n        <p className=\"text-muted\">\n          Edit <code className=\"rounded bg-neutral-soft px-1 py-0.5 text-sm\">app/page.tsx</code> to start, add components with{\" \"}\n          <code className=\"rounded bg-neutral-soft px-1 py-0.5 text-sm\">npx @bloxui/cli add button</code>, or build a whole page in\n          the page builder.\n        </p>\n        <Button asChild>\n          <a href=\"https://bloxui-kit.vercel.app/builder\">Open the page builder</a>\n        </Button>\n      </div>\n    </main>\n  );\n}\n"
+    },
+    {
+      "path": "next.config.ts",
+      "content": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n"
+    },
+    {
+      "path": "package.json",
+      "content": "{\n  \"name\": \"blox-starter\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\",\n    \"start\": \"next start\",\n    \"typecheck\": \"tsc --noEmit\"\n  },\n  \"dependencies\": {\n    \"next\": \"^15.5.0\",\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"@tailwindcss/postcss\": \"^4.0.0\",\n    \"@types/node\": \"^22.0.0\",\n    \"@types/react\": \"^19.0.0\",\n    \"@types/react-dom\": \"^19.0.0\",\n    \"tailwindcss\": \"^4.0.0\",\n    \"typescript\": \"^5.6.0\"\n  }\n}\n"
+    },
+    {
+      "path": "postcss.config.mjs",
+      "content": "export default {\n  plugins: { \"@tailwindcss/postcss\": {} },\n};\n"
+    },
+    {
+      "path": "tsconfig.json",
+      "content": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"lib\": [\"dom\", \"dom.iterable\", \"esnext\"],\n    \"allowJs\": false,\n    \"skipLibCheck\": true,\n    \"strict\": true,\n    \"noEmit\": true,\n    \"esModuleInterop\": true,\n    \"module\": \"esnext\",\n    \"moduleResolution\": \"bundler\",\n    \"resolveJsonModule\": true,\n    \"isolatedModules\": true,\n    \"jsx\": \"preserve\",\n    \"incremental\": true,\n    \"plugins\": [{ \"name\": \"next\" }],\n    \"paths\": { \"@/*\": [\"./*\"] }\n  },\n  \"include\": [\"next-env.d.ts\", \"**/*.ts\", \"**/*.tsx\", \".next/types/**/*.ts\"],\n  \"exclude\": [\"node_modules\"]\n}\n"
+    }
+  ]
+}

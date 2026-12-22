@@ -2355,6 +2355,38 @@
         "postcss.config.mjs",
         "tsconfig.json"
       ]
+    },
+    {
+      "name": "template-starter",
+      "type": "template",
+      "title": "Starter",
+      "description": "A minimal Next.js app with Blox UI set up: the theme, dark mode and a home page to replace.",
+      "category": "Templates",
+      "pages": [
+        {
+          "title": "Home",
+          "path": "/",
+          "description": "A short welcome with where to go next."
+        }
+      ],
+      "listed": false,
+      "dependencies": {},
+      "registryDependencies": [
+        "button",
+        "theme-provider",
+        "theme-script"
+      ],
+      "files": [
+        ".gitignore",
+        "README.md",
+        "app/globals.css",
+        "app/layout.tsx",
+        "app/page.tsx",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "tsconfig.json"
+      ]
     }
   ]
 }
