@@ -10,9 +10,12 @@ Requires Node 18.17 or later, React 18 or 19, and Tailwind CSS v4.
 npx @bloxui/cli create my-app --template dashboard
 npx @bloxui/cli create my-site --template landing
 npx @bloxui/cli create my-app --template dashboard --theme "<theme builder link>"
+npx @bloxui/cli create my-site --page "<page builder link>"
 ```
 
 Makes a Next.js app in `my-app` from a [template](https://bloxui-kit.vercel.app/templates): every page, component and helper is a file in your project, the packages are in `package.json`, and they are installed for you. `blox add` works in it as in any project.
+
+With `--page`, the app is a minimal starter whose home page is the one you made in the [page builder](https://bloxui-kit.vercel.app/builder), with its blocks and theme.
 
 ## Set up an existing project
 
@@ -74,16 +77,29 @@ npx @bloxui/cli init --theme "<link>"   # set up a new project with the theme
 
 The theme goes in `styles/blox-theme.css`, imported right after `blox.css` so it overrides the defaults. Run it again with another link to switch themes. Put the link in quotes: it contains `&`.
 
+## Add a page from the page builder
+
+Put a page together in the [page builder](https://bloxui-kit.vercel.app/builder), choose **Use this page**, copy the link, and run:
+
+```bash
+npx @bloxui/cli page "https://bloxui-kit.vercel.app/builder?page=…"
+npx @bloxui/cli page "<link>" --out app/home/page.tsx   # somewhere other than app/page.tsx
+```
+
+It adds the blocks the page uses, writes the page to `app/page.tsx` (or `src/app/page.tsx`) with imports that match your project, and adds the page's theme. An existing page is kept unless you pass `--overwrite`.
+
 ## Options
 
 | Option | Does |
 |---|---|
-| `--overwrite` | Replace files that already exist |
+| `--overwrite` | Replace files that already exist; with `page`, also the page |
 | `--dry-run` | Show what would change, write nothing |
 | `--no-install` | Skip installing packages and print the command instead |
 | `--force` | `init`: recreate `blox.json` |
 | `--theme <link>` | `init`, `create`: also use a theme from the theme builder |
 | `--template <name>` | `create`: the template to start from |
+| `--page <link>` | `create`: start from a page made in the page builder |
+| `--out <path>` | `page`: where to write the page (default `app/page.tsx`) |
 | `--registry <url>` | Use another registry, a URL or a local folder |
 | `--cwd <path>` | Run in another folder |
 

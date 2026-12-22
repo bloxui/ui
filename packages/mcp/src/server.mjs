@@ -21,7 +21,7 @@ When building UI with Blox UI:
 3. Add components with the command from get_install_command, rather than writing their files by hand. If the project has no blox.json yet, follow get_setup_instructions first.
 4. Import them from the project's components folder, usually "@/components/ui/<name>".
 
-To start a new app rather than add to one, search for a template (e.g. "dashboard template" or "landing template") and use the create command its docs give.
+To start a new app rather than add to one, search for a template (e.g. "dashboard template" or "landing template") and use the create command its docs give. A page made in the page builder (a /builder?page=… link) goes into a project with \`npx @bloxui/cli@latest page "<link>"\`, or starts a new app with \`npx @bloxui/cli@latest create my-site --page "<link>"\`.
 
 To bring components the project already has up to date, run "npx @bloxui/cli@latest diff" to see what changed, then "npx @bloxui/cli@latest update" (or "update <name>"). It keeps the user's own edits; resolve any <<<<<<< conflict markers it leaves.`;
 

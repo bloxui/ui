@@ -19,7 +19,7 @@ import {
   parseLooseJson,
   relativeImport,
 } from "../src/project.mjs";
-import { packageNameFor, parseArgs, themeCssUrl } from "../src/cli.mjs";
+import { packageNameFor, pageCodeUrl, pageSource, parseArgs, themeCssUrl } from "../src/cli.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../..");
@@ -527,8 +527,8 @@ describe("blox create", () => {
     await mkdir(join(scratchRoot, "taken"), { recursive: true });
     await writeFile(join(scratchRoot, "taken/notes.txt"), "mine");
     assert.match(blox(scratchRoot, "create").output, /Name the folder/);
-    assert.match(blox(scratchRoot, "create", "x").output, /Choose a template with --template: dashboard, landing/);
-    assert.match(blox(scratchRoot, "create", "x", "--template", "blog").output, /no "blog" template\. Choose one of: dashboard, landing/);
+    assert.match(blox(scratchRoot, "create", "x").output, /Choose a template with --template: dashboard, landing, starter/);
+    assert.match(blox(scratchRoot, "create", "x", "--template", "blog").output, /no "blog" template\. Choose one of: dashboard, landing, starter/);
     assert.match(blox(scratchRoot, "create", "taken", "--template", "dashboard").output, /taken already exists and is not empty/);
     assert.equal(await readFile(join(scratchRoot, "taken/notes.txt"), "utf8"), "mine");
   });
@@ -545,6 +545,147 @@ describe("blox create", () => {
     assert.equal(packageNameFor("My Shop"), "my-shop");
     assert.equal(packageNameFor("_Admin!!"), "admin");
     assert.equal(packageNameFor("???"), "blox-app");
+  });
+});
+
+describe("blox page and blox create --page", () => {
+  let server;
+  let origin;
+  let link;
+  let code;
+  before(async () => {
+    // Serves /builder/code and /themes/css with the site's real code, like the deployed endpoints.
+    const { parseTheme, themeCss, themeQuery } = await import("../../../apps/www/lib/theme.ts");
+    const pages = await import("../../../apps/www/lib/page-builder/page.ts");
+    server = createServer(async (request, response) => {
+      const url = new URL(request.url, "http://localhost");
+      if (url.pathname === "/builder/code") {
+        const built = await pages.decodePage(url.searchParams.get("page") ?? "");
+        if (!built) {
+          response.writeHead(400, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: "Not a page" }));
+          return;
+        }
+        const theme = themeQuery(parseTheme(url.searchParams));
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ blocks: pages.pageBlocks(built), code: pages.pageCode(built, { blocks: "~blocks", lib: "~lib" }), ...(theme ? { theme } : {}) }));
+      } else if (url.pathname === "/themes/css") {
+        const theme = parseTheme(url.searchParams);
+        response.writeHead(200, { "Content-Type": "text/css" });
+        response.end(themeCss(theme, { comment: `Blox UI theme: ${origin}/themes?${themeQuery(theme)}` }));
+      } else {
+        response.writeHead(200, { "Content-Type": "text/html" });
+        response.end("<!doctype html><title>Not a page</title>");
+      }
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+    // Every block the builder offers, with a custom icon and a second FAQ.
+    const built = {
+      sections: [
+        ...pages.BLOCK_TYPES.map((type) => ({ type, props: {} })),
+        { type: "faq", props: { title: "More questions" } },
+        pages.updateSection({ type: "features", props: {} }, "features", [{ icon: "home", title: "Home", description: "A place." }]),
+      ],
+    };
+    link = `${origin}/builder?page=${await pages.encodePage(pages.cleanPage(built))}&hue=150`;
+    code = pages.pageCode(pages.cleanPage(built));
+  });
+  after(() => new Promise((resolve) => server.close(resolve)));
+
+  test("page adds the blocks, writes the page and the theme, and it type-checks", async () => {
+    const cwd = await createProject("page-alias", { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+    const result = await bloxAsync(cwd, "page", link);
+    assert.equal(result.code, 0, result.output);
+    assert.match(result.output, /created\s+src\/app\/page\.tsx/);
+    assert.match(result.output, /created\s+src\/styles\/blox-theme\.css/);
+    assert.equal(await readFile(join(cwd, "src/app/page.tsx"), "utf8"), code);
+    for (const file of ["navbar", "hero-section", "pricing", "bento-grid", "footer"]) {
+      assert.ok(existsSync(join(cwd, `src/components/blocks/${file}.tsx`)), `${file}.tsx`);
+    }
+    assert.ok(existsSync(join(cwd, "src/lib/icons.tsx")));
+    assert.match(await readFile(join(cwd, "src/app/globals.css"), "utf8"), /@import "\.\.\/styles\/blox-theme\.css";/);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
+  });
+
+  test("page uses relative imports without aliases, and --out", async () => {
+    const cwd = await createProject("page-relative", { src: false, alias: false });
+    assert.equal(blox(cwd, "init").code, 0);
+    const result = await bloxAsync(cwd, "page", link, "--out", "app/home/page.tsx");
+    assert.equal(result.code, 0, result.output);
+    const source = await readFile(join(cwd, "app/home/page.tsx"), "utf8");
+    assert.match(source, /from "\.\.\/\.\.\/components\/blocks\/navbar"/);
+    assert.match(source, /from "\.\.\/\.\.\/lib\/icons"/);
+    assert.doesNotMatch(source, /~blocks|~lib|@\//);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
+  });
+
+  test("page keeps an existing page unless --overwrite, before reaching the network", async () => {
+    const cwd = await createProject("page-existing", { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+    await writeFile(join(cwd, "src/app/page.tsx"), "mine");
+    const refused = await bloxAsync(cwd, "page", link);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.output, /src\/app\/page\.tsx already exists\. .*--out.*--overwrite/);
+    assert.equal(await readFile(join(cwd, "src/app/page.tsx"), "utf8"), "mine");
+    assert.equal(existsSync(join(cwd, "src/components/blocks")), false, "nothing installed");
+
+    const replaced = await bloxAsync(cwd, "page", link, "--overwrite");
+    assert.equal(replaced.code, 0, replaced.output);
+    assert.match(replaced.output, /replaced\s+src\/app\/page\.tsx/);
+    assert.equal(await readFile(join(cwd, "src/app/page.tsx"), "utf8"), code);
+  });
+
+  test("page explains a missing config, link or bad answer", async () => {
+    const bare = await createProject("page-bare", { src: true, alias: true });
+    assert.match((await bloxAsync(bare, "page", link)).output, /No blox\.json found\. Run "blox init" first/);
+    assert.equal(blox(bare, "init").code, 0);
+    assert.match((await bloxAsync(bare, "page")).output, /Give the link from the page builder/);
+    assert.match((await bloxAsync(bare, "page", `${origin}/themes?hue=1`)).output, /is not a page builder link/);
+    assert.match((await bloxAsync(bare, "page", `${origin}/builder?page=1.broken`)).output, /returned 400/);
+    assert.match((await bloxAsync(bare, "page", `${origin}/other/builder?page=x`)).output, /did not return a page/);
+    assert.equal(existsSync(join(bare, "src/app/page.tsx")), false);
+  });
+
+  test("create --page starts the starter app with the page and its theme", async () => {
+    await mkdir(scratchRoot, { recursive: true });
+    const result = await bloxAsync(scratchRoot, "create", "page-site", "--page", link);
+    assert.equal(result.code, 0, result.output);
+    const app = join(scratchRoot, "page-site");
+    assert.equal(await readFile(join(app, "app/page.tsx"), "utf8"), code);
+    assert.ok(existsSync(join(app, "app/layout.tsx")));
+    assert.ok(existsSync(join(app, "components/blocks/pricing.tsx")));
+    assert.match(await readFile(join(app, "styles/blox-theme.css"), "utf8"), /hue=150/);
+    assert.match(await readFile(join(app, "app/globals.css"), "utf8"), /@import "\.\.\/styles\/blox-theme\.css";/);
+    const pkg = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
+    assert.equal(pkg.name, "page-site");
+    assert.ok(pkg.dependencies["lucide-react"] || pkg.dependencies.next);
+
+    const other = await bloxAsync(scratchRoot, "create", "page-other", "--page", link, "--template", "dashboard");
+    assert.notEqual(other.code, 0);
+    assert.match(other.output, /--page/);
+    assert.equal(existsSync(join(scratchRoot, "page-other")), false);
+  });
+
+  test("pageCodeUrl and pageSource", () => {
+    assert.equal(pageCodeUrl("https://x.dev/builder?page=1.a&hue=2"), "https://x.dev/builder/code?page=1.a&hue=2");
+    assert.equal(pageCodeUrl("https://x.dev/builder/?page=1.a#top"), "https://x.dev/builder/code?page=1.a");
+    assert.throws(() => pageCodeUrl("not a link"), /is not a link/);
+    assert.throws(() => pageCodeUrl("https://x.dev/builder"), /not a page builder link/);
+    assert.throws(() => pageCodeUrl("ftp://x.dev/builder?page=1.a"), /not a page builder link/);
+    const source = 'import { A } from "~blocks/a";\nimport { B } from "~lib/icons";\n';
+    const config = { dirs: { blocks: "src/components/blocks", lib: "src/lib", ui: "src/components/ui" } };
+    assert.equal(
+      pageSource(source, { config: { ...config, aliases: { blocks: "@/components/blocks", lib: "@/lib" } }, path: "src/app/page.tsx" }),
+      'import { A } from "@/components/blocks/a";\nimport { B } from "@/lib/icons";\n',
+    );
+    assert.equal(
+      pageSource(source, { config, path: "src/app/page.tsx" }),
+      'import { A } from "../components/blocks/a";\nimport { B } from "../lib/icons";\n',
+    );
   });
 });
 

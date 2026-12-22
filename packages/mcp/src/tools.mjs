@@ -71,7 +71,8 @@ export async function getComponentDocs(registry, { name }) {
   if (item.type === "template") {
     const template = name.replace(/^template-/, "");
     const out = [`# ${item.title} template`, "", item.description, ""];
-    if (registry.site) out.push(`Preview: ${registry.site}/templates/${template}`, "");
+    // Unlisted templates (the starter) have no preview page.
+    if (registry.site && item.listed !== false) out.push(`Preview: ${registry.site}/templates/${template}`, "");
     if (item.pages?.length) out.push("## Pages", "", ...item.pages.map((page) => `- ${page.title} (${page.path}): ${page.description}`), "");
     out.push("## Start an app from it", "", "```bash", cliCommand("npm", `create my-app --template ${template}`), "```", "");
     out.push(`Add --theme "<theme builder link>" to start with a custom theme. Uses: ${item.registryDependencies.join(", ")}.`);

@@ -24,7 +24,10 @@ npx @bloxui/cli update button dialog
 npx @bloxui/cli update --dry-run`,
   create: `npx @bloxui/cli create my-app --template dashboard
 npx @bloxui/cli create my-site --template landing
-npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
+npx @bloxui/cli create my-app --template dashboard --theme "<link>"
+npx @bloxui/cli create my-site --page "<page builder link>"`,
+  page: `npx @bloxui/cli page "https://bloxui-kit.vercel.app/builder?page=…"
+npx @bloxui/cli page "<link>" --out app/home/page.tsx`,
   config: `{
   "registry": "https://bloxui-kit.vercel.app/r",
   "aliases": { "ui": "@/components/ui", "lib": "@/lib", "blocks": "@/components/blocks" },
@@ -34,12 +37,14 @@ npx @bloxui/cli create my-app --template dashboard --theme "<link>"`,
 };
 
 const options = [
-  ["--overwrite", "Replace files that already exist."],
+  ["--overwrite", "Replace files that already exist; with page, also the page."],
   ["--dry-run", "Show what would change without writing anything, also for update."],
   ["--no-install", "Skip installing packages and print the command instead."],
   ["--force", "init: recreate blox.json."],
   ["--theme <link>", "init, create: also use a theme from the theme builder."],
   ["--template <name>", "create: the template to start from."],
+  ["--page <link>", "create: start from a page made in the page builder."],
+  ["--out <path>", "page: where to write the page (default app/page.tsx)."],
   ["--registry <url>", "Use another registry, a URL or a local folder."],
   ["--cwd <path>", "Run in another folder."],
 ] as const;
@@ -51,6 +56,7 @@ export default async function CliPage() {
     list: await highlight(snippets.list, "bash"),
     theme: await highlight(snippets.theme, "bash"),
     create: await highlight(snippets.create, "bash"),
+    page: await highlight(snippets.page, "bash"),
     diff: await highlight(snippets.diff, "bash"),
     update: await highlight(snippets.update, "bash"),
     config: await highlight(snippets.config, "json"),
@@ -145,6 +151,28 @@ export default async function CliPage() {
           . Every page, component and helper is a file in your project, the packages go in <Code>package.json</Code> and
           are installed for you, and a <Code>blox.json</Code> is written so <Code>add</Code> keeps working. The folder
           must be new or empty.
+        </P>
+        <P>
+          With <Code>--page</Code>, the app is a minimal starter whose home page is the one you made in the{" "}
+          <Link href="/builder" className="font-medium text-brand-text underline-offset-4 hover:underline">
+            page builder
+          </Link>
+          , with the blocks it uses and its theme.
+        </P>
+      </Section>
+
+      <Section>
+        <H2 id="page">page</H2>
+        <CodeBlock html={html.page} code={snippets.page} />
+        <P>
+          Adds a page made in the{" "}
+          <Link href="/builder" className="font-medium text-brand-text underline-offset-4 hover:underline">
+            page builder
+          </Link>{" "}
+          to a project that uses Blox UI: choose <strong>Use this page</strong> there and copy the link. It adds the
+          blocks the page uses, writes the page to <Code>app/page.tsx</Code> (or <Code>src/app/page.tsx</Code>) with
+          imports that match your project, and adds the page&apos;s theme. An existing page is kept unless you pass{" "}
+          <Code>--overwrite</Code>; <Code>--out</Code> writes it somewhere else.
         </P>
       </Section>
 

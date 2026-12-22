@@ -65,7 +65,7 @@ Browse them all with live previews at **[bloxui-kit.vercel.app](https://bloxui-k
 npx @bloxui/cli list
 ```
 
-Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` makes a whole Next.js admin app, and `--template landing` a SaaS marketing site, ready to run. See the [templates](https://bloxui-kit.vercel.app/templates).
+Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` makes a whole Next.js admin app, and `--template landing` a SaaS marketing site, ready to run. See the [templates](https://bloxui-kit.vercel.app/templates), or put your own landing page together in the [page builder](https://bloxui-kit.vercel.app/builder).
 
 ## Why Blox UI
 
@@ -86,6 +86,8 @@ Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` make
 | `npx @bloxui/cli list` | Show everything available |
 | `npx @bloxui/cli theme "<link>"` | Use a theme from the [theme builder](https://bloxui-kit.vercel.app/themes) |
 | `npx @bloxui/cli create my-app --template dashboard` | Start a new Next.js app from a [template](https://bloxui-kit.vercel.app/templates) |
+| `npx @bloxui/cli page "<link>"` | Add a page made in the [page builder](https://bloxui-kit.vercel.app/builder) |
+| `npx @bloxui/cli create my-site --page "<link>"` | Start a new Next.js app with a page from the page builder |
 | `npx @bloxui/cli diff` | See which of your components Blox UI has changed since you added them |
 | `npx @bloxui/cli update` | Bring in the latest versions, keeping the changes you made |
 

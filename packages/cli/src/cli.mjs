@@ -7,6 +7,7 @@
  *   blox list                 show what the registry offers
  *   blox theme <link>         use a theme made in the theme builder
  *   blox create my-app --template dashboard   start a new app from a template
+ *   blox page <link>          add a page made in the page builder
  *   blox diff                 see which components have changed since you added them
  *   blox update button        bring in the latest version, keeping your own edits
  */
@@ -38,18 +39,22 @@ Commands:
   add <names...>    Add components or blocks and everything they need
   list              List what the registry offers
   theme <link>      Use a theme from the theme builder (https://bloxui-kit.vercel.app/themes)
-  create <folder>   Start a new Next.js app from a template (--template dashboard)
+  create <folder>   Start a new Next.js app from a template (--template dashboard),
+                    or from a page made in the page builder (--page <link>)
+  page <link>       Add a page made in the page builder (https://bloxui-kit.vercel.app/builder)
   diff [names...]   Show what has changed in Blox UI since you added your components
   update [names...] Bring in the latest versions, keeping the changes you made
 
 Options:
   --all             add: every component (blocks excluded)
-  --overwrite       add: replace files that already exist
+  --overwrite       add: replace files that already exist; page: replace the page file
   --dry-run         Show what would change without writing anything
   --no-install      Skip installing npm packages (print the command instead)
   --force           init: recreate ${CONFIG_FILE} even if it exists
   --theme <link>    init, create: also use a theme from the theme builder
   --template <name> create: the template to start from
+  --page <link>     create: start from a page made in the page builder
+  --out <path>      page: the file to write (default: app/page.tsx)
   --registry <url>  Registry URL or local folder (default: ${DEFAULT_REGISTRY})
   --cwd <path>      Project folder (default: current folder)
   -h, --help        Show this help
@@ -65,7 +70,7 @@ export function parseArgs(argv) {
     if (arg === "-h" || arg === "--help") options.help = true;
     else if (arg === "--no-install") options.install = false;
     else if (flags[arg]) options[flags[arg]] = true;
-    else if (arg === "--registry" || arg === "--cwd" || arg === "--theme" || arg === "--template") {
+    else if (["--registry", "--cwd", "--theme", "--template", "--page", "--out"].includes(arg)) {
       const value = argv[index + 1];
       if (!value || value.startsWith("-")) throw new CliError(`${arg} needs a value.`);
       options[arg.slice(2)] = value;
@@ -306,6 +311,114 @@ async function theme(options, cwd) {
   await writeTheme(css, { config, cwd, dryRun: options.dryRun });
 }
 
+/** The JSON a page builder link serves the CLI: https://…/builder?page=… → https://…/builder/code?page=… */
+export function pageCodeUrl(link) {
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    throw new CliError(`"${link}" is not a link. Copy it from the page builder: Use this page, then CLI.`);
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  if (!/^https?:$/.test(url.protocol) || !/\/builder(\/code)?$/.test(path) || !url.searchParams.get("page")) {
+    throw new CliError(`"${link}" is not a page builder link. It looks like https://bloxui-kit.vercel.app/builder?page=…`);
+  }
+  url.pathname = path.endsWith("/code") ? path : `${path}/code`;
+  url.hash = "";
+  return url.href;
+}
+
+/** A page from the page builder: the blocks it uses, its code and, if it has one, its theme link. */
+async function fetchPage(link) {
+  const url = pageCodeUrl(link);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw new CliError(`Could not reach ${url} (${error.cause?.code ?? error.message}).`);
+  }
+  if (!response.ok) throw new CliError(`The page builder returned ${response.status} for ${url}.`);
+  let page;
+  try {
+    page = await response.json();
+  } catch {
+    throw new CliError(`${url} did not return a page.`);
+  }
+  // Write only what the page builder makes.
+  const valid =
+    page &&
+    Array.isArray(page.blocks) &&
+    page.blocks.length <= 40 &&
+    page.blocks.every((name) => typeof name === "string" && /^block-[a-z][a-z-]*$/.test(name)) &&
+    typeof page.code === "string" &&
+    page.code.length < 200_000 &&
+    page.code.includes("export default function Page()") &&
+    (page.theme === undefined || (typeof page.theme === "string" && /^[\w=&.%-]*$/.test(page.theme)));
+  if (!valid) throw new CliError(`${url} did not return a page.`);
+  const themeLink = page.theme ? `${new URL(url).origin}${new URL(url).pathname.replace(/\/builder\/code$/, "/themes")}?${page.theme}` : null;
+  return { blocks: page.blocks, code: page.code, themeLink };
+}
+
+/** Where a page goes when --out is not given: the app router's home page. */
+function defaultPagePath(config, cwd) {
+  const base = config.dirs.ui.startsWith("src/") ? "src/" : "";
+  if (!existsSync(join(cwd, `${base}app`))) {
+    throw new CliError(`No ${base}app folder found. Say where to write the page with --out, e.g. --out ${base}app/page.tsx.`);
+  }
+  return `${base}app/page.tsx`;
+}
+
+/** The page's code with imports pointing at the project's blocks and lib folders. */
+export function pageSource(code, { config, path }) {
+  const from = posix.dirname(path);
+  const blocks = config.aliases?.blocks ?? relativeImport(from, config.dirs.blocks);
+  const lib = config.aliases?.lib ?? relativeImport(from, config.dirs.lib);
+  return code.replaceAll('from "~blocks/', `from "${blocks}/`).replaceAll('from "~lib/', `from "${lib}/`);
+}
+
+async function writePage(page, { config, cwd, path, overwrite, dryRun }) {
+  const target = join(cwd, path);
+  const existed = existsSync(target);
+  if (existed && !overwrite) {
+    throw new CliError(`${path} already exists. Write the page somewhere else with --out, e.g. --out app/home/page.tsx, or replace it with --overwrite.`);
+  }
+  if (!dryRun) {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, pageSource(page.code, { config, path }));
+  }
+  const verb = existed ? (dryRun ? "would replace" : "replaced") : dryRun ? "would create" : "created";
+  log.step(`${verb.padEnd(12)} ${path}`);
+}
+
+async function page(options, cwd) {
+  const config = await readConfig(cwd);
+  if (!config) {
+    throw new CliError(`No ${CONFIG_FILE} found. Run "blox init" first, or start a new app with the page: blox create my-site --page "<link>".`);
+  }
+  const [link] = options._;
+  if (!link) throw new CliError('Give the link from the page builder, e.g. blox page "https://bloxui-kit.vercel.app/builder?page=…".');
+  const registry = createRegistry(options.registry ?? config.registry ?? DEFAULT_REGISTRY);
+  const path = options.out ?? defaultPagePath(config, cwd);
+  if (existsSync(join(cwd, path)) && !options.overwrite) {
+    throw new CliError(`${path} already exists. Write the page somewhere else with --out, e.g. --out app/home/page.tsx, or replace it with --overwrite.`);
+  }
+
+  // Everything that can fail on the network happens before anything is written.
+  const built = await fetchPage(link);
+  const themeCss = built.themeLink ? await fetchTheme(built.themeLink) : null;
+
+  log.out(`Adding the page (${built.blocks.map((name) => name.replace(/^block-/, "")).join(", ")})`);
+  const { results, dependencies } = await installItems(built.blocks, { registry, config, cwd, overwrite: false, dryRun: options.dryRun });
+  reportFiles(results, options.dryRun);
+  await writePage(built, { config, cwd, path, overwrite: options.overwrite, dryRun: options.dryRun });
+  if (themeCss) await writeTheme(themeCss, { config, cwd, dryRun: options.dryRun });
+  await installDependencies(dependencies, { cwd, install: options.install, dryRun: options.dryRun });
+
+  const skipped = results.filter((result) => result.action === "skipped").length;
+  if (skipped > 0) log.out(`\n${skipped} block${skipped === 1 ? " was" : "s were"} left as ${skipped === 1 ? "it is" : "they are"} because you changed ${skipped === 1 ? "it" : "them"}. Run "blox diff" to compare with the latest.`);
+  log.out(`\nDone. The page is in ${path}.`);
+}
+
 /** Where `create` puts things: the layout a fresh Next.js app without src/ has. */
 const TEMPLATE_CONFIG = {
   aliases: { ui: "@/components/ui", lib: "@/lib", blocks: "@/components/blocks" },
@@ -328,6 +441,13 @@ async function create(options, cwd) {
   const registry = createRegistry(options.registry ?? DEFAULT_REGISTRY);
   const index = await registry.index();
   const templates = index.items.filter((item) => item.type === "template").map((item) => item.name.replace(/^template-/, ""));
+  if (options.page) {
+    // A page from the builder goes into the starter, which has nothing else on its home page.
+    if (options.template && options.template !== "starter") {
+      throw new CliError(`--page starts from the starter template. Leave out --template, or add the page to that app later with "blox page <link>".`);
+    }
+    options.template = "starter";
+  }
   if (!options.template) {
     throw new CliError(`Choose a template with --template: ${templates.join(", ")}.`);
   }
@@ -342,12 +462,17 @@ async function create(options, cwd) {
 
   // Everything that can fail on the network happens before anything is written.
   const template = await registry.item(`template-${options.template}`);
-  const themeCss = options.theme ? await fetchTheme(options.theme) : null;
+  const built = options.page ? await fetchPage(options.page) : null;
+  // A theme given with --theme wins over the one saved with the page.
+  const themeLink = options.theme ?? built?.themeLink;
+  const themeCss = themeLink ? await fetchTheme(themeLink) : null;
 
   log.out(`Creating ${template.title} in ${folder}`);
   const config = { registry: options.registry ?? DEFAULT_REGISTRY, ...TEMPLATE_CONFIG };
   let pkg;
-  for (const file of template.files) {
+  // With --page, the starter's own home page is replaced by the one from the builder.
+  const appFiles = template.files.filter((file) => !(built && file.path === "app/page.tsx"));
+  for (const file of appFiles) {
     if (file.path === "package.json") {
       pkg = JSON.parse(file.content);
       pkg.name = packageNameFor(posix.basename(folder.split("\\").join("/")));
@@ -358,17 +483,18 @@ async function create(options, cwd) {
       await writeFile(join(target, file.path), file.content);
     }
   }
-  log.step(`${(options.dryRun ? "would create" : "created").padEnd(12)} ${template.files.length} app files`);
+  log.step(`${(options.dryRun ? "would create" : "created").padEnd(12)} ${appFiles.length} app files`);
   if (!options.dryRun) await writeConfig(target, config);
 
-  const { results, dependencies } = await installItems([...index.init, ...template.registryDependencies], {
+  const { results, dependencies } = await installItems([...index.init, ...template.registryDependencies, ...(built?.blocks ?? [])], {
     registry,
     config,
     cwd: target,
     overwrite: false,
     dryRun: options.dryRun,
   });
-  log.step(`${(options.dryRun ? "would add" : "added").padEnd(12)} ${results.length} Blox UI files (components, helpers and the theme)`);
+  log.step(`${(options.dryRun ? "would add" : "added").padEnd(12)} ${results.length} Blox UI files (${built ? "blocks, " : ""}components, helpers and the theme)`);
+  if (built) await writePage(built, { config, cwd: target, path: "app/page.tsx", overwrite: false, dryRun: options.dryRun });
 
   // The components' packages go into package.json, so one install sets everything up.
   pkg.dependencies = Object.fromEntries(
@@ -705,7 +831,7 @@ export async function run(argv) {
     return;
   }
   const cwd = options.cwd ? join(process.cwd(), options.cwd) : process.cwd();
-  const commands = { init, add, list, theme, create, diff, update };
+  const commands = { init, add, list, theme, create, page, diff, update };
   if (!commands[command]) throw new CliError(`Unknown command "${command}". Run "blox --help".`);
   await commands[command](options, cwd);
 }
