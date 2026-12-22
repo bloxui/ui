@@ -21,6 +21,7 @@ export function getSearchItems(): SearchItem[] {
     { title: "Status pages", href: "/status", group: "Pages", keywords: ["404", "500", "error", "http"] },
     { title: "Templates", href: "/templates", group: "Pages", keywords: ["starter", "app", "dashboard", "admin", "next.js", "create", "stackblitz"] },
     { title: "Theme builder", href: "/themes", group: "Pages", keywords: ["colors", "colours", "customize", "themes", "dark mode", "font", "radius"] },
+    { title: "Page builder", href: "/builder", group: "Pages", keywords: ["landing page", "page", "builder", "sections", "blocks", "generator", "website"] },
     { title: "Installation", href: "/docs/installation", group: "Guides", keywords: ["setup", "install"] },
     { title: "CLI", href: "/docs/cli", group: "Guides", keywords: ["init", "add", "theme", "command line"] },
     { title: "MCP server", href: "/docs/mcp", group: "Guides", keywords: ["ai", "claude", "cursor", "copilot", "llms.txt"] },

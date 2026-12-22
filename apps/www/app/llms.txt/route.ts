@@ -25,6 +25,7 @@ export function GET() {
     `- [Theming](${SITE}/docs/theming): colour tokens and dark mode`,
     `- [Templates](${SITE}/templates): whole Next.js apps (an admin dashboard and a SaaS landing site); start one with \`npx @bloxui/cli create my-app --template dashboard\` or \`--template landing\``,
     `- [Theme builder](${SITE}/themes): make a theme and add it with \`npx @bloxui/cli theme <link>\``,
+    `- [Page builder](${SITE}/builder): put a landing page together from the blocks, then add it with \`npx @bloxui/cli page <link>\` or start an app with \`npx @bloxui/cli create my-site --page <link>\``,
     `- [MCP server](${SITE}/docs/mcp): let AI coding tools find and add components`,
     "",
   ];

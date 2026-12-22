@@ -25,6 +25,7 @@ const columns = [
       { href: "/charts", label: "Charts" },
       { href: "/templates", label: "Templates" },
       { href: "/themes", label: "Theme builder" },
+      { href: "/builder", label: "Page builder" },
       { href: "/showcase", label: "Showcase" },
       { href: "/status", label: "Status pages" },
     ],

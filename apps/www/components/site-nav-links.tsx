@@ -11,6 +11,7 @@ const links = [
   { href: "/charts", label: "Charts", match: (path: string) => path.startsWith("/charts") },
   { href: "/templates", label: "Templates", match: (path: string) => path.startsWith("/templates") },
   { href: "/themes", label: "Themes", match: (path: string) => path.startsWith("/themes") },
+  { href: "/builder", label: "Builder", match: (path: string) => path.startsWith("/builder") },
   { href: "/showcase", label: "Showcase", match: (path: string) => path.startsWith("/showcase") },
 ];
 

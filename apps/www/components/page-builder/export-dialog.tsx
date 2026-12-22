@@ -1,0 +1,113 @@
+"use client";
+
+import * as React from "react";
+import sdk from "@stackblitz/sdk";
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from "@blox-ui/ui";
+import { StackBlitzIcon } from "@/components/docs/brand-icons";
+import { CopyButton } from "@/components/docs/copy-button";
+import { pageBlocks, pageCode, type PageState } from "@/lib/page-builder/page";
+import { pageProject } from "@/lib/page-builder/project";
+import { DEFAULT_THEME, sameTheme, themeCss, themeQuery, type Theme } from "@/lib/theme";
+
+function CodePanel({ code, title, copyLabel }: { code: string; title: string; copyLabel: string }) {
+  return (
+    <div className="relative overflow-hidden rounded-lg border border-border bg-sunken">
+      <div className="border-b border-border px-4 py-2 font-mono text-xs text-muted">{title}</div>
+      <CopyButton value={code} label={copyLabel} className="absolute top-1.5 right-2" />
+      <pre className="max-h-80 overflow-auto p-4 font-mono text-[0.8125rem] leading-relaxed">{code}</pre>
+    </div>
+  );
+}
+
+const inlineCode = "rounded bg-neutral-soft px-1 py-0.5 font-mono text-[0.8125rem] text-fg";
+
+/** How to take the page away: the CLI, the code itself, or the whole app in StackBlitz. */
+export function ExportDialog({ page, theme, link, disabled }: { page: PageState; theme: Theme; link: string; disabled?: boolean }) {
+  const [opening, setOpening] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const hasTheme = !sameTheme(theme, DEFAULT_THEME);
+  const origin = link ? new URL(link).origin : "https://bloxui-kit.vercel.app";
+
+  const commands = `# A new Next.js app with this page
+npx @bloxui/cli@latest create my-site --page "${link}"
+
+# A project that already uses Blox UI
+npx @bloxui/cli@latest page "${link}"`;
+
+  const blocks = pageBlocks(page);
+  const setup = [
+    blocks.length ? `npx @bloxui/cli@latest add ${blocks.join(" ")}` : null,
+    hasTheme ? `npx @bloxui/cli@latest theme "${origin}/themes?${themeQuery(theme)}"` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  async function openStackBlitz() {
+    setOpening(true);
+    setError("");
+    try {
+      const read = async (url: string) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+        return response.json();
+      };
+      const files = await pageProject(page, {
+        starter: await read("/templates/starter/files"),
+        load: (name) => read(`/r/${name}.json`),
+        themeCss: hasTheme ? themeCss(theme, { comment: `Blox UI theme: ${origin}/themes?${themeQuery(theme)}` }) : undefined,
+      });
+      sdk.openProject(
+        { title: "My page - Blox UI", description: "A page made in the Blox UI page builder", template: "node", files },
+        { openFile: "app/page.tsx", newWindow: true },
+      );
+    } catch {
+      setError("StackBlitz couldn't be opened. Check your connection and try again.");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" disabled={disabled}>
+          Use this page
+        </Button>
+      </DialogTrigger>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>Use this page</DialogTitle>
+          <DialogDescription>Start a new app with it, add it to your project, or copy the code.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          <Tabs defaultValue="cli" variant="pills" size="sm">
+            <TabsList aria-label="How to use the page">
+              <TabsTrigger value="cli">CLI</TabsTrigger>
+              <TabsTrigger value="code">Code</TabsTrigger>
+            </TabsList>
+            <TabsContent value="cli" className="space-y-3">
+              <CodePanel code={commands} title="Terminal" copyLabel="Copy commands" />
+              <p className="text-sm text-muted">
+                <code className={inlineCode}>page</code> adds the blocks the page uses and writes it to{" "}
+                <code className={inlineCode}>app/page.tsx</code>; pass <code className={inlineCode}>--out</code> to put it
+                somewhere else.{hasTheme ? " Both commands also add your theme." : ""} Put the link in quotes.
+              </p>
+            </TabsContent>
+            <TabsContent value="code" className="space-y-3">
+              {setup ? <CodePanel code={setup} title={hasTheme ? "First, add the blocks and the theme" : "First, add the blocks"} copyLabel="Copy commands" /> : null}
+              <CodePanel code={pageCode(page)} title="app/page.tsx" copyLabel="Copy page code" />
+            </TabsContent>
+          </Tabs>
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <Button variant="outline" tone="neutral" leftIcon={<StackBlitzIcon />} loading={opening} onClick={openStackBlitz}>
+              Open in StackBlitz
+            </Button>
+            <p className="text-sm text-muted" role={error ? "alert" : undefined}>
+              {error || "Runs the whole app in your browser."}
+            </p>
+          </div>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}

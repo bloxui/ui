@@ -4,6 +4,7 @@
     "plugins": [{ "name": "next" }],
     "incremental": true,
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "paths": { "@/*": ["./*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
