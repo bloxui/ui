@@ -97,13 +97,14 @@ export function ExportDialog({ page, theme, link, disabled }: { page: PageState;
           Use this page
         </Button>
       </DialogTrigger>
-      <DialogContent size="xl">
+      {/* One height for both tabs, so switching tabs doesn't make the dialog jump. */}
+      <DialogContent size="xl" className="h-[min(46rem,calc(100dvh-2rem))]">
         <DialogHeader>
           <DialogTitle>Use this page</DialogTitle>
           <DialogDescription>Start a new app with it, add it to your project, or copy the code.</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          <Tabs defaultValue="cli" variant="pills" size="sm" className="min-h-0">
+          <Tabs defaultValue="cli" variant="pills" size="sm" className="min-h-0 flex-1">
             <TabsList aria-label="How to use the page">
               <TabsTrigger value="cli">CLI</TabsTrigger>
               <TabsTrigger value="code">Code</TabsTrigger>
