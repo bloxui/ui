@@ -2,19 +2,46 @@
 
 import * as React from "react";
 import sdk from "@stackblitz/sdk";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from "@blox-ui/ui";
+import { Button, cn, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from "@blox-ui/ui";
 import { StackBlitzIcon } from "@/components/docs/brand-icons";
 import { CopyButton } from "@/components/docs/copy-button";
 import { pageBlocks, pageCode, type PageState } from "@/lib/page-builder/page";
 import { pageProject } from "@/lib/page-builder/project";
 import { DEFAULT_THEME, sameTheme, themeCss, themeQuery, type Theme } from "@/lib/theme";
 
-function CodePanel({ code, title, copyLabel }: { code: string; title: string; copyLabel: string }) {
+/** Code with a copy button. Long lines wrap, so there is never a sideways scrollbar. */
+function CodePanel({ code, title, copyLabel, scroll }: { code: string; title: string; copyLabel: string; scroll?: boolean }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-sunken">
       <div className="border-b border-border px-4 py-2 font-mono text-xs text-muted">{title}</div>
       <CopyButton value={code} label={copyLabel} className="absolute top-1.5 right-2" />
-      <pre className="max-h-80 overflow-auto p-4 font-mono text-[0.8125rem] leading-relaxed">{code}</pre>
+      <pre
+        className={cn(
+          "p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
+          // Sized to the window, so the page's code is the only thing that scrolls. On phones the dialog scrolls instead.
+          scroll && "sm:max-h-[max(10rem,min(26rem,calc(100dvh-27rem)))] sm:overflow-y-auto",
+        )}
+      >
+        {code}
+      </pre>
+    </div>
+  );
+}
+
+/**
+ * One command on one line. A share link is long, so the line ends in "…" on screen, and the
+ * copy button copies the whole command.
+ */
+function Command({ label, command }: { label: string; command: string }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">{label}</p>
+      <div className="flex items-center gap-1 rounded-lg border border-border bg-sunken py-1 pr-1 pl-4">
+        <code className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]" title={command}>
+          {command}
+        </code>
+        <CopyButton value={command} label={`Copy: ${label}`} />
+      </div>
     </div>
   );
 }
@@ -28,11 +55,6 @@ export function ExportDialog({ page, theme, link, disabled }: { page: PageState;
   const hasTheme = !sameTheme(theme, DEFAULT_THEME);
   const origin = link ? new URL(link).origin : "https://bloxui-kit.vercel.app";
 
-  const commands = `# A new Next.js app with this page
-npx @bloxui/cli@latest create my-site --page "${link}"
-
-# A project that already uses Blox UI
-npx @bloxui/cli@latest page "${link}"`;
 
   const blocks = pageBlocks(page);
   const setup = [
@@ -74,7 +96,7 @@ npx @bloxui/cli@latest page "${link}"`;
           Use this page
         </Button>
       </DialogTrigger>
-      <DialogContent size="lg">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Use this page</DialogTitle>
           <DialogDescription>Start a new app with it, add it to your project, or copy the code.</DialogDescription>
@@ -86,16 +108,17 @@ npx @bloxui/cli@latest page "${link}"`;
               <TabsTrigger value="code">Code</TabsTrigger>
             </TabsList>
             <TabsContent value="cli" className="space-y-3">
-              <CodePanel code={commands} title="Terminal" copyLabel="Copy commands" />
+              <Command label="Start a new Next.js app with this page" command={`npx @bloxui/cli@latest create my-site --page "${link}"`} />
+              <Command label="Add it to a project that already uses Blox UI" command={`npx @bloxui/cli@latest page "${link}"`} />
               <p className="text-sm text-muted">
                 <code className={inlineCode}>page</code> adds the blocks the page uses and writes it to{" "}
                 <code className={inlineCode}>app/page.tsx</code>; pass <code className={inlineCode}>--out</code> to put it
-                somewhere else.{hasTheme ? " Both commands also add your theme." : ""} Put the link in quotes.
+                somewhere else.{hasTheme ? " Both commands also add your theme." : ""} The copy buttons copy the whole link.
               </p>
             </TabsContent>
             <TabsContent value="code" className="space-y-3">
               {setup ? <CodePanel code={setup} title={hasTheme ? "First, add the blocks and the theme" : "First, add the blocks"} copyLabel="Copy commands" /> : null}
-              <CodePanel code={pageCode(page)} title="app/page.tsx" copyLabel="Copy page code" />
+              <CodePanel code={pageCode(page)} title="app/page.tsx" copyLabel="Copy page code" scroll />
             </TabsContent>
           </Tabs>
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
