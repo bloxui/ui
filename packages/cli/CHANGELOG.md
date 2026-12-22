@@ -1,5 +1,11 @@
 # @bloxui/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- f79582b: Add pages made in the page builder: `blox page "<link>"` adds the blocks a page uses and writes it to `app/page.tsx` (or wherever `--out` says), with its theme, and `blox create my-site --page "<link>"` starts a new app with it. A new `starter` template gives `create` a minimal app to start from.
+
 ## 0.2.0
 
 ### Minor Changes

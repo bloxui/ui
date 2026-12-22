@@ -1,6 +1,6 @@
 {
   "name": "@bloxui/mcp",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "MCP server that lets AI coding tools find, read and install Blox UI components.",
   "license": "MIT",
   "homepage": "https://bloxui-kit.vercel.app/docs/mcp",
