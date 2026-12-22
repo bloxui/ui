@@ -54,7 +54,7 @@ export function FaqBlock({
         </header>
         <Accordion type="single" collapsible defaultValue="item-0" className="border-t border-border">
           {items.map((item, index) => (
-            <AccordionItem key={item.question} value={`item-${index}`}>
+            <AccordionItem key={`${index}-${item.question}`} value={`item-${index}`}>
               <AccordionTrigger headingLevel="h3" className="text-base">{item.question}</AccordionTrigger>
               <AccordionContent className="text-base leading-7">{item.answer}</AccordionContent>
             </AccordionItem>

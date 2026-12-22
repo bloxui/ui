@@ -19,6 +19,8 @@ export interface ContactValues {
 }
 
 export interface ContactBlockProps {
+  /** The section's id, so links like "#contact" scroll to it. */
+  id?: string;
   title?: string;
   description?: string;
   /** What people can choose to write about. The first is selected. */
@@ -30,6 +32,8 @@ export interface ContactBlockProps {
   defaultValues?: Partial<ContactValues>;
   /** Called with the trimmed values. A rejected promise shows an error and keeps the message. */
   onSubmit?: (values: ContactValues) => void | Promise<void>;
+  /** The title's heading level: h1 when this is the page's main heading, h2 further down a page. */
+  headingLevel?: "h1" | "h2";
 }
 
 type Errors = Partial<Record<"name" | "email" | "message", string>>;
@@ -45,6 +49,7 @@ export function validateContact(values: Pick<ContactValues, "name" | "email" | "
 
 /** A contact page section: ways to reach you, and a validated message form with a sent state. */
 export function ContactBlock({
+  id = "contact",
   title = "Get in touch",
   description = "Questions about plans, a demo for your team, or help with something tricky? We usually reply within one working day.",
   topics = ["Sales", "Support", "Partnerships", "Something else"],
@@ -53,6 +58,7 @@ export function ContactBlock({
   address = "200 Market Street, San Francisco, CA",
   defaultValues = {},
   onSubmit,
+  headingLevel: Heading = "h1",
 }: ContactBlockProps) {
   const [errors, setErrors] = React.useState<Errors>({});
   const [topic, setTopic] = React.useState(defaultValues.topic && topics.includes(defaultValues.topic) ? defaultValues.topic : (topics[0] ?? ""));
@@ -93,11 +99,11 @@ export function ContactBlock({
   ].filter((detail) => detail.value);
 
   return (
-    <section aria-labelledby="contact-heading" className="bg-sunken px-4 py-20 sm:px-6 sm:py-24">
+    <section id={id} aria-labelledby={`${id}-heading`} className="bg-sunken px-4 py-20 sm:px-6 sm:py-24">
       <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
         <div className="space-y-8">
           <header className="space-y-4">
-            <h1 id="contact-heading" className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">{title}</h1>
+            <Heading id={`${id}-heading`} className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">{title}</Heading>
             {description ? <p className="text-lg text-pretty text-muted">{description}</p> : null}
           </header>
           <dl className="space-y-5">

@@ -44,8 +44,8 @@ export function FeaturesBlock({
           {description ? <p className="text-lg text-pretty text-muted">{description}</p> : null}
         </header>
         <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature) => (
-            <li key={feature.title} className="space-y-3">
+          {features.map((feature, index) => (
+            <li key={`${index}-${feature.title}`} className="space-y-3">
               {feature.icon ? (
                 <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-brand-text [&_svg]:size-5">
                   {feature.icon}

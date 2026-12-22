@@ -15,6 +15,8 @@ export interface HeroSectionBlockProps {
   note?: string;
   /** Shown beside the text, e.g. a product screenshot. Defaults to a sketch of an app window. */
   visual?: React.ReactNode;
+  /** The title's heading level: h1 when this is the page's main heading, h2 further down a page. */
+  headingLevel?: "h1" | "h2";
 }
 
 /** A responsive marketing hero with a clear primary action and product preview. */
@@ -28,6 +30,7 @@ export function HeroSectionBlock({
   secondaryHref = "#components",
   note = "Free and open source · Built for React",
   visual,
+  headingLevel: Heading = "h1",
 }: HeroSectionBlockProps) {
   return (
     <section className="relative isolate overflow-hidden bg-bg px-6 py-20 sm:py-28 lg:py-32">
@@ -36,7 +39,7 @@ export function HeroSectionBlock({
         <div className="space-y-7">
           <Badge tone="brand" className="rounded-full px-3 py-1">{eyebrow}</Badge>
           <div className="space-y-5">
-            <h1 className="max-w-2xl text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl">{title}</h1>
+            <Heading className="max-w-2xl text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl">{title}</Heading>
             <p className="max-w-xl text-lg leading-8 text-muted">{description}</p>
           </div>
           <div className="flex flex-wrap gap-3">

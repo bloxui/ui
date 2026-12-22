@@ -69,7 +69,7 @@ export function BlogPostsBlock({
         </header>
         <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, index) => (
-            <li key={post.href}>
+            <li key={`${index}-${post.href}`}>
               <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-raised">
                 <div aria-hidden="true" className="relative aspect-[16/9] overflow-hidden border-b border-border bg-sunken">
                   {post.image ? (

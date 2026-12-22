@@ -61,8 +61,8 @@ export function TestimonialsBlock({
           {description ? <p className="text-lg text-pretty text-muted">{description}</p> : null}
         </header>
         <ul className="gap-5 sm:columns-2 lg:columns-3">
-          {testimonials.map((item) => (
-            <li key={`${item.name}-${item.quote.slice(0, 16)}`} className="mb-5 break-inside-avoid">
+          {testimonials.map((item, index) => (
+            <li key={`${index}-${item.name}`} className="mb-5 break-inside-avoid">
               <figure className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   {item.rating != null ? <Stars rating={item.rating} /> : <span />}

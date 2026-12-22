@@ -35,8 +35,8 @@ export function StatsBlock({
           {description ? <p className="text-lg text-pretty text-muted">{description}</p> : null}
         </header>
         <dl className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-1 bg-surface p-6">
+          {stats.map((stat, index) => (
+            <div key={`${index}-${stat.label}`} className="flex flex-col gap-1 bg-surface p-6">
               <dt className="order-2 text-sm font-medium">{stat.label}</dt>
               <dd className="order-1 text-4xl font-bold tracking-tight text-brand-text">{stat.value}</dd>
               {stat.description ? <dd className="order-3 text-sm text-muted">{stat.description}</dd> : null}

@@ -52,7 +52,7 @@ export function LogoCloudBlock({ title = "Trusted by product teams at fast-growi
           {logos.map((item, index) => {
             const content = item.logo ?? <Wordmark name={item.name} index={index} />;
             return (
-              <li key={item.name} className="opacity-80 transition-opacity hover:opacity-100">
+              <li key={`${index}-${item.name}`} className="opacity-80 transition-opacity hover:opacity-100">
                 {item.href ? (
                   <a href={item.href} aria-label={item.name} className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {content}

@@ -121,12 +121,12 @@ export function FooterBlock({
             {newsletter ? <Newsletter onSubscribe={onSubscribe} /> : null}
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-            {columns.map((column) => (
-              <div key={column.title} className="space-y-3">
+            {columns.map((column, columnIndex) => (
+              <div key={`${columnIndex}-${column.title}`} className="space-y-3">
                 <h2 className="text-sm font-semibold">{column.title}</h2>
                 <ul className="space-y-2.5">
-                  {column.links.map((link) => (
-                    <li key={`${link.label}-${link.href}`}>
+                  {column.links.map((link, index) => (
+                    <li key={`${index}-${link.label}`}>
                       <a href={link.href} className={linkClass}>{link.label}</a>
                     </li>
                   ))}
@@ -139,8 +139,8 @@ export function FooterBlock({
           <p className="text-sm text-muted">© {copyright ?? `${new Date().getFullYear()} ${brand}`}. All rights reserved.</p>
           {socialLinks.length ? (
             <ul aria-label="Social" className="flex gap-5">
-              {socialLinks.map((link) => (
-                <li key={`${link.label}-${link.href}`}>
+              {socialLinks.map((link, index) => (
+                <li key={`${index}-${link.label}`}>
                   <a href={link.href} className={linkClass}>{link.label}</a>
                 </li>
               ))}

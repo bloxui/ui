@@ -62,8 +62,8 @@ export function NavbarBlock({
 
         <nav aria-label="Main" className="hidden md:block">
           <ul className="flex items-center gap-1">
-            {links.map((link) => (
-              <li key={`${link.label}-${link.href}`}>
+            {links.map((link, index) => (
+              <li key={`${index}-${link.label}`}>
                 <a href={link.href} aria-current={link.href === currentHref ? "page" : undefined} className={linkClass(link.href)}>
                   {link.label}
                 </a>
@@ -92,8 +92,8 @@ export function NavbarBlock({
               </SheetHeader>
               <nav aria-label="Main" className="flex flex-1 flex-col gap-6 overflow-y-auto px-(--dialog-pad) pb-(--dialog-pad)">
                 <ul className="grid gap-1">
-                  {links.map((link) => (
-                    <li key={`${link.label}-${link.href}`}>
+                  {links.map((link, index) => (
+                    <li key={`${index}-${link.label}`}>
                       <SheetClose asChild>
                         <a
                           href={link.href}

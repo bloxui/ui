@@ -117,13 +117,23 @@ function ReachVisual() {
   );
 }
 
+/** The built-in tile visuals, to reuse with your own tiles: `visual: bentoVisuals.chart`. */
+export const bentoVisuals = {
+  chart: <ChartVisual />,
+  team: <TeamVisual />,
+  alerts: <AlertsVisual />,
+  sql: <SqlVisual />,
+  privacy: <PrivacyVisual />,
+  reach: <ReachVisual />,
+};
+
 const defaultItems: BentoItem[] = [
-  { title: "Real-time dashboards", description: "Watch launches land as they happen, with numbers that update every second.", visual: <ChartVisual />, span: 2 },
-  { title: "Made for teams", description: "Share any view with a link, and discuss it right where the data is.", visual: <TeamVisual /> },
-  { title: "Alerts that matter", description: "Get told about real changes, not noise, in Slack or by email.", visual: <AlertsVisual /> },
-  { title: "SQL when you want it", description: "Every chart is a query you can open, change and save as your own.", visual: <SqlVisual />, span: 2 },
-  { title: "Privacy built in", description: "Measure everything without tracking anyone.", visual: <PrivacyVisual />, span: 2 },
-  { title: "Loved by 4,000 teams", description: "From two-person startups to public companies, in 60 countries.", visual: <ReachVisual /> },
+  { title: "Real-time dashboards", description: "Watch launches land as they happen, with numbers that update every second.", visual: bentoVisuals.chart, span: 2 },
+  { title: "Made for teams", description: "Share any view with a link, and discuss it right where the data is.", visual: bentoVisuals.team },
+  { title: "Alerts that matter", description: "Get told about real changes, not noise, in Slack or by email.", visual: bentoVisuals.alerts },
+  { title: "SQL when you want it", description: "Every chart is a query you can open, change and save as your own.", visual: bentoVisuals.sql, span: 2 },
+  { title: "Privacy built in", description: "Measure everything without tracking anyone.", visual: bentoVisuals.privacy, span: 2 },
+  { title: "Loved by 4,000 teams", description: "From two-person startups to public companies, in 60 countries.", visual: bentoVisuals.reach },
 ];
 
 /** Product highlights as a grid of tiles in two sizes, each with a small visual. */
@@ -144,9 +154,9 @@ export function BentoGridBlock({
           {description ? <p className="text-lg text-pretty text-muted">{description}</p> : null}
         </header>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <li
-              key={item.title}
+              key={`${index}-${item.title}`}
               className={cn("flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5 shadow-xs", spans[item.span ?? 1], item.span === 2 && "sm:col-span-2")}
             >
               {item.visual ? <div aria-hidden="true">{item.visual}</div> : null}
