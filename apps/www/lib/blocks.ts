@@ -23,6 +23,12 @@ import { CtaBlock } from "@blox-ui/ui/blocks/cta";
 import { FooterBlock } from "@blox-ui/ui/blocks/footer";
 import { ContactBlock } from "@blox-ui/ui/blocks/contact";
 import { BlogPostsBlock } from "@blox-ui/ui/blocks/blog-posts";
+import { TeamBlock } from "@blox-ui/ui/blocks/team";
+import { StepsBlock } from "@blox-ui/ui/blocks/steps";
+import { ComparisonBlock } from "@blox-ui/ui/blocks/comparison";
+import { NewsletterBlock } from "@blox-ui/ui/blocks/newsletter";
+import { ChangelogBlock } from "@blox-ui/ui/blocks/changelog";
+import { ContentBlock } from "@blox-ui/ui/blocks/content";
 
 export interface BlockEntry {
   title: string;
@@ -201,5 +207,47 @@ export const blocks: Record<string, BlockEntry> = {
     category: "Marketing",
     registryName: "block-blog-posts",
     Component: BlogPostsBlock,
+  },
+  "team": {
+    title: "Team",
+    description: "The people behind the product, each with a photo or initials, a role and a short bio.",
+    category: "Marketing",
+    registryName: "block-team",
+    Component: TeamBlock,
+  },
+  "steps": {
+    title: "How it works",
+    description: "Numbered steps, each with a short title and a sentence or two.",
+    category: "Marketing",
+    registryName: "block-steps",
+    Component: StepsBlock,
+  },
+  "comparison": {
+    title: "Comparison table",
+    description: "Your product next to the alternatives, feature by feature, with ticks, dashes and prices.",
+    category: "Marketing",
+    registryName: "block-comparison",
+    Component: ComparisonBlock,
+  },
+  "newsletter": {
+    title: "Newsletter",
+    description: "An email signup on a panel, with validation, a loading state and a thank-you.",
+    category: "Marketing",
+    registryName: "block-newsletter",
+    Component: NewsletterBlock,
+  },
+  "changelog": {
+    title: "Changelog",
+    description: "Dated releases on a timeline, each with a version, a title, a note and its kind.",
+    category: "Marketing",
+    registryName: "block-changelog",
+    Component: ChangelogBlock,
+  },
+  "content": {
+    title: "Content",
+    description: "A block of text, such as a story or an about section, with an optional picture beside it.",
+    category: "Marketing",
+    registryName: "block-content",
+    Component: ContentBlock,
   },
 };

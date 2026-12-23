@@ -138,6 +138,12 @@ export const blocks = {
   footer: { title: "Footer", description: "A site footer with link columns, a newsletter signup, social links and a copyright line.", category: "Blocks" },
   contact: { title: "Contact", description: "Ways to reach you next to a validated contact form with a sent state.", category: "Blocks" },
   "blog-posts": { title: "Blog posts", description: "Post cards with a cover, category, date, reading time and author.", category: "Blocks" },
+  team: { title: "Team", description: "The people behind the product, each with a photo or initials, a role and a short bio.", category: "Blocks" },
+  steps: { title: "How it works", description: "Numbered steps, each with a short title and a sentence or two.", category: "Blocks" },
+  comparison: { title: "Comparison table", description: "Your product next to the alternatives, feature by feature, with ticks, dashes and prices.", category: "Blocks" },
+  newsletter: { title: "Newsletter", description: "An email signup on a panel, with validation, a loading state and a thank-you.", category: "Blocks" },
+  changelog: { title: "Changelog", description: "Dated releases on a timeline, each with a version, a title, a note and its kind.", category: "Blocks" },
+  content: { title: "Content", description: "A block of text, such as a story or an about section, with an optional picture beside it.", category: "Blocks" },
 };
 
 /** Shared helpers that components import. Installed automatically when a component needs them. */

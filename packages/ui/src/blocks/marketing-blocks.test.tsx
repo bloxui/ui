@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BentoGridBlock } from "./bento-grid";
 import { BlogPostsBlock } from "./blog-posts";
+import { ChangelogBlock } from "./changelog";
+import { ComparisonBlock } from "./comparison";
 import { ContactBlock, validateContact } from "./contact";
+import { ContentBlock } from "./content";
 import { CtaBlock } from "./cta";
 import { FaqBlock } from "./faq";
 import { FeaturesBlock } from "./features";
@@ -11,8 +14,11 @@ import { FooterBlock } from "./footer";
 import { HeroSectionBlock } from "./hero-section";
 import { LogoCloudBlock } from "./logo-cloud";
 import { NavbarBlock } from "./navbar";
+import { NewsletterBlock } from "./newsletter";
 import { PricingBlock } from "./pricing";
 import { StatsBlock } from "./stats";
+import { StepsBlock } from "./steps";
+import { TeamBlock } from "./team";
 import { TestimonialsBlock } from "./testimonials";
 
 const links = [
@@ -275,5 +281,102 @@ describe("ContactBlock defaults", () => {
     render(<ContactBlock topics={["Sales", "Support"]} defaultValues={{ topic: "Support", message: "About the Growth plan." }} />);
     expect(screen.getByRole("combobox", { name: "Topic" })).toHaveTextContent("Support");
     expect(screen.getByLabelText(/^Message/)).toHaveValue("About the Growth plan.");
+  });
+});
+
+describe("TeamBlock", () => {
+  it("names each person with their role, initials without a photo, and a link when given", () => {
+    render(<TeamBlock title="Our people" members={[{ name: "Ada Byron", role: "CTO", href: "https://example.com/ada" }, { name: "Alan Turing", role: "Research", bio: "Thinks about machines." }]} />);
+    const region = screen.getByRole("region", { name: "Our people" });
+    expect(within(region).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Ada Byron" })).toHaveAttribute("href", "https://example.com/ada");
+    expect(screen.getByRole("heading", { level: 3, name: "Alan Turing" })).toBeInTheDocument();
+    expect(screen.getByText("AT")).toBeInTheDocument();
+    expect(screen.getByText("Thinks about machines.")).toBeInTheDocument();
+  });
+});
+
+describe("StepsBlock", () => {
+  it("numbers the steps in order, for screen readers too", () => {
+    render(<StepsBlock steps={[{ title: "Sign up", description: "Make an account." }, { title: "Invite", description: "Bring the team." }]} />);
+    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(steps).toHaveLength(2);
+    expect(within(steps[1]!).getByRole("heading", { level: 3 })).toHaveTextContent("Step 2: Invite");
+  });
+});
+
+describe("ComparisonBlock", () => {
+  it("reads as a table with ticks, dashes and plain values", () => {
+    render(<ComparisonBlock title="Compared" columns={["Us", "Them"]} rows={[{ feature: "Fast", values: ["yes", "no"] }, { feature: "Price", values: ["$5"] }]} />);
+    const table = screen.getByRole("table", { name: "Compared" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Us", "Them"]);
+    const [fast, price] = within(table).getAllByRole("row").slice(1);
+    expect(within(fast!).getByRole("rowheader")).toHaveTextContent("Fast");
+    expect(within(fast!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Yes", "No"]);
+    // A missing value shows a dash.
+    expect(within(price!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["$5", "No"]);
+  });
+
+  it("highlights the chosen column, or none", () => {
+    const { rerender } = render(<ComparisonBlock columns={["A", "B"]} rows={[{ feature: "F", values: ["yes", "yes"] }]} highlight={1} />);
+    expect(screen.getByRole("columnheader", { name: "B" })).toHaveClass("bg-brand-soft");
+    expect(screen.getByRole("columnheader", { name: "A" })).not.toHaveClass("bg-brand-soft");
+    rerender(<ComparisonBlock columns={["A", "B"]} rows={[{ feature: "F", values: ["yes", "yes"] }]} highlight={null} />);
+    expect(screen.getByRole("columnheader", { name: "A" })).not.toHaveClass("bg-brand-soft");
+  });
+});
+
+describe("NewsletterBlock", () => {
+  it("checks the email, subscribes and thanks", async () => {
+    const user = userEvent.setup();
+    const onSubscribe = vi.fn();
+    render(<NewsletterBlock onSubscribe={onSubscribe} buttonLabel="Join" successMessage="You are in." />);
+    const email = screen.getByLabelText("Email address");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email address.");
+    expect(onSubscribe).not.toHaveBeenCalled();
+    await user.type(email, " ada@example.com ");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(onSubscribe).toHaveBeenCalledWith("ada@example.com");
+    expect(await screen.findByText("You are in.")).toBeInTheDocument();
+  });
+
+  it("explains when subscribing fails", async () => {
+    const user = userEvent.setup();
+    render(<NewsletterBlock onSubscribe={() => Promise.reject(new Error("down"))} />);
+    await user.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await user.click(screen.getByRole("button", { name: "Subscribe" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t subscribe you.");
+  });
+});
+
+describe("ChangelogBlock", () => {
+  it("dates each release in a machine-readable form, with its version and kind", () => {
+    render(<ChangelogBlock entries={[{ version: "1.2", date: "2026-05-04", kind: "fixed", title: "Faster export", description: "It is quicker now." }]} />);
+    expect(screen.getByText("May 4, 2026")).toHaveAttribute("datetime", "2026-05-04");
+    expect(screen.getByText("v1.2")).toBeInTheDocument();
+    expect(screen.getByText("Fixed")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Faster export" })).toBeInTheDocument();
+  });
+
+  it("can be the page's main heading on a changelog page", () => {
+    render(<ChangelogBlock headingLevel="h1" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Changelog" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
+  });
+});
+
+describe("ContentBlock", () => {
+  it("splits the text into paragraphs at blank lines", () => {
+    const { container } = render(<ContentBlock title="Our story" body={"First part.\n\n  Second part.\n\n\n"} />);
+    expect(screen.getByRole("region", { name: "Our story" })).toBeInTheDocument();
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent).slice(1)).toEqual(["First part.", "Second part."]);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("shows a picture with its description, and can open a page", () => {
+    render(<ContentBlock headingLevel="h1" image="/team.jpg" imageAlt="The team at the office" />);
+    expect(screen.getByRole("img", { name: "The team at the office" })).toHaveAttribute("src", "/team.jpg");
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });

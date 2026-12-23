@@ -1710,6 +1710,35 @@
       ]
     },
     {
+      "name": "block-changelog",
+      "type": "block",
+      "title": "Changelog",
+      "description": "Dated releases on a timeline, each with a version, a title, a note and its kind.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "badge"
+      ],
+      "files": [
+        "blocks/changelog.tsx"
+      ]
+    },
+    {
+      "name": "block-comparison",
+      "type": "block",
+      "title": "Comparison table",
+      "description": "Your product next to the alternatives, feature by feature, with ticks, dashes and prices.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "cn",
+        "icons"
+      ],
+      "files": [
+        "blocks/comparison.tsx"
+      ]
+    },
+    {
       "name": "block-contact",
       "type": "block",
       "title": "Contact",
@@ -1728,6 +1757,18 @@
       ],
       "files": [
         "blocks/contact.tsx"
+      ]
+    },
+    {
+      "name": "block-content",
+      "type": "block",
+      "title": "Content",
+      "description": "A block of text, such as a story or an about section, with an optional picture beside it.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [],
+      "files": [
+        "blocks/content.tsx"
       ]
     },
     {
@@ -1931,6 +1972,21 @@
       ]
     },
     {
+      "name": "block-newsletter",
+      "type": "block",
+      "title": "Newsletter",
+      "description": "An email signup on a panel, with validation, a loading state and a thank-you.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "button",
+        "input"
+      ],
+      "files": [
+        "blocks/newsletter.tsx"
+      ]
+    },
+    {
       "name": "block-not-found",
       "type": "block",
       "title": "404 page",
@@ -2052,6 +2108,32 @@
       "registryDependencies": [],
       "files": [
         "blocks/stats.tsx"
+      ]
+    },
+    {
+      "name": "block-steps",
+      "type": "block",
+      "title": "How it works",
+      "description": "Numbered steps, each with a short title and a sentence or two.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [],
+      "files": [
+        "blocks/steps.tsx"
+      ]
+    },
+    {
+      "name": "block-team",
+      "type": "block",
+      "title": "Team",
+      "description": "The people behind the product, each with a photo or initials, a role and a short bio.",
+      "category": "Blocks",
+      "dependencies": {},
+      "registryDependencies": [
+        "avatar"
+      ],
+      "files": [
+        "blocks/team.tsx"
       ]
     },
     {

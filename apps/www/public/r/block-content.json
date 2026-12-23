@@ -1,0 +1,15 @@
+{
+  "name": "block-content",
+  "type": "block",
+  "title": "Content",
+  "description": "A block of text, such as a story or an about section, with an optional picture beside it.",
+  "category": "Blocks",
+  "dependencies": {},
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "blocks/content.tsx",
+      "content": "export interface ContentBlockProps {\n  id?: string;\n  eyebrow?: string;\n  title?: string;\n  /** The text. A blank line starts a new paragraph. */\n  body?: string;\n  /** A picture beside the text. Without one, the text is centred on its own. */\n  image?: string;\n  /** What the picture shows, for people who can't see it. Leave empty for a decorative one. */\n  imageAlt?: string;\n  /** Heading level of the title: h1 when it opens a page, such as an About page; h2 inside one. */\n  headingLevel?: \"h1\" | \"h2\";\n}\n\nconst defaultBody = `We started Nimbus in 2021 after years of exporting spreadsheets to answer simple questions about our own product. The tools we had were either too slow, too complicated or collected far more about people than we needed.\n\nSo we built the analytics we wanted: fast enough to explore, clear enough for the whole team, and private by design. No cookies, no personal data, nothing to apologise for.\n\nToday more than 4,000 teams use Nimbus to understand what their users do, and why.`;\n\n/** A block of text, such as a story or an about section, with an optional picture beside it. */\nexport function ContentBlock({\n  id = \"about\",\n  eyebrow = \"About us\",\n  title = \"We started Nimbus to make analytics honest\",\n  body = defaultBody,\n  image,\n  imageAlt = \"\",\n  headingLevel: Heading = \"h2\",\n}: ContentBlockProps) {\n  const headingId = `${id}-heading`;\n  const paragraphs = body\n    .split(/\\n\\s*\\n/)\n    .map((paragraph) => paragraph.trim())\n    .filter(Boolean);\n  const text = (\n    <div className=\"space-y-6\">\n      <header className=\"space-y-3\">\n        {eyebrow ? <p className=\"text-sm font-semibold text-brand-text\">{eyebrow}</p> : null}\n        <Heading id={headingId} className=\"text-3xl font-bold tracking-tight text-balance sm:text-4xl\">{title}</Heading>\n      </header>\n      <div className=\"space-y-4 text-lg leading-8 text-pretty text-muted\">\n        {paragraphs.map((paragraph, index) => (\n          <p key={index}>{paragraph}</p>\n        ))}\n      </div>\n    </div>\n  );\n  return (\n    <section id={id} aria-labelledby={headingId} className=\"bg-bg px-4 py-20 sm:px-6 sm:py-24\">\n      {image ? (\n        <div className=\"mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-16\">\n          {text}\n          <div className=\"overflow-hidden rounded-3xl border border-border bg-sunken\">\n            {/* eslint-disable-next-line @next/next/no-img-element -- blocks work in any React app */}\n            <img src={image} alt={imageAlt} className=\"aspect-[4/3] size-full object-cover\" />\n          </div>\n        </div>\n      ) : (\n        <div className=\"mx-auto max-w-3xl\">{text}</div>\n      )}\n    </section>\n  );\n}\n"
+    }
+  ]
+}

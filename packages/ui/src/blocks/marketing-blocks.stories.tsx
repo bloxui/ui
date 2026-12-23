@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BentoGridBlock } from "./bento-grid";
 import { BlogPostsBlock } from "./blog-posts";
+import { ChangelogBlock } from "./changelog";
+import { ComparisonBlock } from "./comparison";
 import { ContactBlock } from "./contact";
+import { ContentBlock } from "./content";
 import { CtaBlock } from "./cta";
 import { FaqBlock } from "./faq";
 import { FeaturesBlock } from "./features";
@@ -9,7 +12,10 @@ import { FooterBlock } from "./footer";
 import { HeroSectionBlock } from "./hero-section";
 import { LogoCloudBlock } from "./logo-cloud";
 import { NavbarBlock } from "./navbar";
+import { NewsletterBlock } from "./newsletter";
 import { StatsBlock } from "./stats";
+import { StepsBlock } from "./steps";
+import { TeamBlock } from "./team";
 import { TestimonialsBlock } from "./testimonials";
 
 const meta = {
@@ -50,6 +56,12 @@ export const Faq: Story = { render: () => <FaqBlock /> };
 export const Cta: Story = { render: () => <CtaBlock /> };
 export const Footer: Story = { render: () => <FooterBlock onSubscribe={() => wait(600)} /> };
 export const BlogPosts: Story = { render: () => <BlogPostsBlock /> };
+export const Team: Story = { render: () => <TeamBlock /> };
+export const Steps: Story = { render: () => <StepsBlock /> };
+export const Comparison: Story = { render: () => <ComparisonBlock /> };
+export const Newsletter: Story = { render: () => <NewsletterBlock onSubscribe={() => wait(600)} /> };
+export const Changelog: Story = { render: () => <ChangelogBlock /> };
+export const Content: Story = { render: () => <ContentBlock /> };
 
 export const Contact: Story = {
   render: () => (
