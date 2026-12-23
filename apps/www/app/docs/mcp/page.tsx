@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CodeBlock } from "@/components/docs/code-block";
 import { Code, DocsHeader, H2, List, P, Section } from "@/components/docs/prose";
 import { highlight } from "@/lib/highlight";
@@ -30,6 +31,8 @@ const tools = [
   ["get_component_source", "The source, with imports written for your project, optionally with what it imports."],
   ["get_install_command", "The CLI command to add components, and the other components and packages it brings in."],
   ["get_setup_instructions", "How to set up Blox UI in a project that does not use it yet."],
+  ["get_page_sections", "The sections a landing page can be made of in the page builder, with their settings and limits."],
+  ["create_page", "Turns the assistant’s page plan into a page builder link you can open and edit, and lists anything it had to fix."],
 ] as const;
 
 export default async function McpPage() {
@@ -90,6 +93,29 @@ export default async function McpPage() {
       </Section>
 
       <Section>
+        <H2 id="pages">Make a page</H2>
+        <P>Describe the page you want, for example:</P>
+        <List>
+          <li>“Make a landing page for BeanBox, a weekly coffee subscription, with Blox UI. Plans are $12 and $20 a month.”</li>
+        </List>
+        <P>
+          The assistant writes the page from the{" "}
+          <Link href="/builder" className="font-medium text-brand-text underline-offset-4 hover:underline">
+            page builder
+          </Link>
+          ’s sections and gives you a link to it. Open the link to see the page at any screen size, in light or dark,
+          and change anything. Then add it with <Code>npx @bloxui/cli page "&lt;link&gt;"</Code>, or start a new app with{" "}
+          <Code>npx @bloxui/cli create my-site --page "&lt;link&gt;"</Code>.
+        </P>
+        <P>
+          The page builder checks every page the same way it checks a shared link: unknown settings and unsafe links are
+          left out, and the assistant is told what to fix. Settings it leaves out show example content, and the
+          assistant is told which ones, so give it your real product details, prices and quotes. Nothing is stored:
+          the whole page lives in the link.
+        </P>
+      </Section>
+
+      <Section>
         <H2 id="tools">Tools</H2>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-left text-sm">
@@ -105,7 +131,10 @@ export default async function McpPage() {
             </tbody>
           </table>
         </div>
-        <P>Every tool only reads. Files change only when the assistant runs the CLI, which your tool asks you to approve.</P>
+        <P>
+          Every tool only reads; <Code>create_page</Code> only makes a link. Files change only when the assistant runs
+          the CLI, which your tool asks you to approve.
+        </P>
       </Section>
 
       <Section>

@@ -83,7 +83,59 @@ export function createRegistry(source = DEFAULT_REGISTRY, { ttl = 10 * 60 * 1000
       if (!site || !/^[a-z0-9-]+$/.test(name)) return null;
       return cached(`docs:${name}`, () => fetchText(`${site}/docs/components/${name}.md`));
     },
+    /** Every section the page builder offers, with its settings and defaults. */
+    async pageSections() {
+      requireSite();
+      return cached("page-sections", async () => {
+        const text = await fetchText(`${site}/builder/sections`);
+        if (text === null) throw new RegistryError(`${site} has no page builder.`);
+        const data = JSON.parse(text);
+        if (data?.format !== 1 || !Array.isArray(data.sections)) throw new RegistryError(`${site}/builder/sections did not describe the page builder's sections.`);
+        return data;
+      });
+    },
+    /**
+     * Sends a page plan to the page builder, which checks it and answers with a link to the
+     * page, its code and notes on what it had to change. Nothing is stored on the site.
+     */
+    async createPage(plan) {
+      requireSite();
+      const url = `${site}/builder/link`;
+      let response;
+      try {
+        response = await fetchImpl(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "User-Agent": "bloxui-mcp" },
+          body: JSON.stringify(plan),
+        });
+      } catch (error) {
+        throw new RegistryError(`Could not reach ${url} (${error.cause?.code ?? error.message}).`);
+      }
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        throw new RegistryError(`${url} returned ${response.status} without a page.`);
+      }
+      if (!response.ok) {
+        const notes = Array.isArray(body?.notes) && body.notes.length ? `\n\n${body.notes.map((note) => `- ${note}`).join("\n")}` : "";
+        throw new RegistryError(`${body?.error ?? `${url} returned ${response.status}.`}${notes}`);
+      }
+      // Hand out only a link to this site's own page builder.
+      if (typeof body?.link !== "string" || !body.link.startsWith(`${site}/builder?page=`) || typeof body.code !== "string") {
+        throw new RegistryError(`${url} did not return a page.`);
+      }
+      return body;
+    },
   };
+
+  function requireSite() {
+    if (!site) {
+      throw new RegistryError(
+        `Making pages needs the Blox UI website, but this server reads a local registry folder (${source}). Start it with --registry ${DEFAULT_REGISTRY}, the default.`,
+      );
+    }
+  }
 }
 
 // --- Search -------------------------------------------------------------------------------

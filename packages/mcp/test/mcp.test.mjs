@@ -11,11 +11,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { applyAliases, cliCommand, createRegistry, resolveTree, searchItems, siteFor } from "../src/registry.mjs";
-import { createServer } from "../src/server.mjs";
+import { createServer as createMcpServer } from "../src/server.mjs";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import {
+  createPage,
   getComponentDocs,
   getComponentSource,
   getInstallCommand,
+  getPageSections,
   getSetupInstructions,
   listComponents,
   searchComponents,
@@ -159,18 +163,20 @@ describe("MCP server", () => {
   let client;
   before(async () => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await createServer({ registry }).connect(serverSide);
+    await createMcpServer({ registry }).connect(serverSide);
     client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(clientSide);
   });
   after(() => client.close());
 
-  test("offers the six tools with instructions", async () => {
+  test("offers the eight tools with instructions", async () => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+      "create_page",
       "get_component_docs",
       "get_component_source",
       "get_install_command",
+      "get_page_sections",
       "get_setup_instructions",
       "list_components",
       "search_components",
@@ -188,6 +194,150 @@ describe("MCP server", () => {
     const result = await client.callTool({ name: "get_component_docs", arguments: { name: "nope" } });
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /not in the Blox UI registry/);
+  });
+});
+
+describe("page tools", () => {
+  let server;
+  let site;
+  let online;
+  let requests = 0;
+  before(async () => {
+    // Stands in for the website: the registry, plus the page builder's endpoints run with the site's own code.
+    const { createPageLink, pageSections } = await import("../../../apps/www/lib/page-builder/check.ts");
+    server = createServer(async (request, response) => {
+      const url = new URL(request.url, "http://localhost");
+      const send = (status, body) => {
+        response.writeHead(status, { "Content-Type": "application/json" });
+        response.end(JSON.stringify(body));
+      };
+      if (url.pathname === "/builder/sections") return send(200, pageSections());
+      if (url.pathname === "/builder/link" && request.method === "POST") {
+        requests += 1;
+        let text = "";
+        for await (const chunk of request) text += chunk;
+        const { status, body } = await createPageLink(JSON.parse(text), site);
+        return send(status, body);
+      }
+      if (url.pathname.startsWith("/r/")) {
+        try {
+          response.end(await readFile(join(folder, url.pathname.slice(3))));
+        } catch {
+          send(404, {});
+        }
+        return;
+      }
+      send(404, {});
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    site = `http://127.0.0.1:${server.address().port}`;
+    online = createRegistry(`${site}/r`);
+  });
+  after(() => new Promise((resolve) => server.close(resolve)));
+
+  const coffee = [
+    { type: "navbar", props: { brand: "BeanBox", links: [{ label: "Plans", href: "#pricing" }] } },
+    {
+      type: "hero-section",
+      props: { eyebrow: "New: decaf", title: "Fresh coffee, every week", description: "Beans roasted to order and shipped in 48 hours.", primaryLabel: "Start", primaryHref: "#pricing", secondaryHref: null, note: "" },
+    },
+    { type: "faq", props: { title: "Questions", items: [{ question: "Can I pause?", answer: "Any week, from your account." }] } },
+    { type: "footer", props: { brand: "BeanBox" } },
+  ];
+
+  test("get_page_sections lists every section and its settings", async () => {
+    const text = await getPageSections(online);
+    for (const type of ["navbar", "hero-section", "pricing", "faq", "footer"]) assert.match(text, new RegExp(`## \`${type}\``));
+    assert.match(text, /- `title`: Headline\. text, up to 120 characters/);
+    assert.match(text, /Feature icons: "zap"/);
+    assert.match(text, /Themes: "Default"/);
+    assert.doesNotMatch(text, /Defaults \(/);
+
+    const pricing = await getPageSections(online, { types: ["pricing"] });
+    assert.match(pricing, /Defaults \(what each setting shows/);
+    assert.match(pricing, /"monthly"/);
+    assert.doesNotMatch(pricing, /## `faq`/);
+    await assert.rejects(getPageSections(online, { types: ["carousel"] }), /"carousel" is not a section/);
+  });
+
+  test("create_page gives a builder link holding exactly the planned page", async () => {
+    const { decodePage } = await import("../../../apps/www/lib/page-builder/page.ts");
+    const text = await createPage(online, { sections: coffee, theme: "Forest", packageManager: "pnpm" });
+    const link = text.match(/Page builder link: (\S+)/)[1];
+    assert.ok(link.startsWith(`${site}/builder?page=1.`));
+    const page = await decodePage(new URL(link).searchParams.get("page"));
+    assert.deepEqual(
+      page.sections.map((section) => section.type),
+      ["navbar", "hero-section", "faq", "footer"],
+    );
+    assert.equal(page.sections[1].props.title, "Fresh coffee, every week");
+    assert.equal(page.sections[1].props.secondaryHref, null);
+    assert.ok(new URL(link).searchParams.get("hue"), "the theme is in the link");
+    assert.doesNotMatch(text, /## Fix these/);
+    assert.match(text, /## Still the example content/);
+    assert.match(text, /Section 4 \(`footer`\): "tagline"/);
+    assert.match(text, new RegExp(`pnpm dlx @bloxui/cli@latest create my-site --page "${link.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.match(text, /pnpm dlx @bloxui\/cli@latest page "/);
+    assert.doesNotMatch(text, /```tsx/);
+
+    const withCode = await createPage(online, { sections: coffee, includeCode: true });
+    assert.match(withCode, /```tsx\nimport /);
+    assert.match(withCode, /npx @bloxui\/cli@latest add block-navbar block-hero-section block-faq block-footer/);
+  });
+
+  test("create_page lists what it had to leave out or change", async () => {
+    const text = await createPage(online, {
+      theme: "neon",
+      sections: [
+        { type: "hero-section", props: { title: "x".repeat(200), subtitle: "Nope", primaryHref: "javascript:alert(1)" } },
+        { type: "navbar" },
+        { type: "features", props: { features: [{ title: "Fast", icon: "rocket" }] } },
+        { type: "carousel" },
+      ],
+    });
+    assert.match(text, /## Fix these/);
+    assert.match(text, /"title" is 200 characters, so it was cut to 120/);
+    assert.match(text, /"subtitle" is not a setting here/);
+    assert.match(text, /"primaryHref" was "javascript:alert\(1\)", which it can't use/);
+    assert.match(text, /"icon" was "rocket", which it can't use: it takes one of "zap"/);
+    assert.match(text, /"features"\[0\] has no "description"/);
+    assert.match(text, /"carousel" is not a section/);
+    assert.match(text, /The navbar was moved to the top/);
+    assert.match(text, /The theme "neon" wasn't used/);
+    // The unsafe link never reaches the page.
+    const link = text.match(/Page builder link: (\S+)/)[1];
+    const { decodePage } = await import("../../../apps/www/lib/page-builder/page.ts");
+    assert.doesNotMatch(JSON.stringify(await decodePage(new URL(link).searchParams.get("page"))), /javascript/i);
+  });
+
+  test("create_page explains a plan with nothing usable, and a local registry", async () => {
+    await assert.rejects(createPage(online, { sections: [{ type: "carousel" }] }), /no sections it can use[\s\S]*"carousel" is not a section/);
+    await assert.rejects(createPage(registry, { sections: coffee }), /needs the Blox UI website/);
+    await assert.rejects(getPageSections(registry), /needs the Blox UI website/);
+  });
+
+  test("create_page refuses a link to some other site", async () => {
+    const fake = createRegistry(`${site}/r`, {
+      fetch: async (url, options) =>
+        options?.method === "POST" ? Response.json({ link: "https://evil.example/builder?page=1.x", code: "", notes: [] }) : fetch(url, options),
+    });
+    await assert.rejects(createPage(fake, { sections: coffee }), /did not return a page/);
+  });
+
+  test("the tools work through an MCP client", async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createMcpServer({ registry: online }).connect(serverSide);
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await client.connect(clientSide);
+    const before = requests;
+    const result = await client.callTool({ name: "create_page", arguments: { sections: coffee } });
+    assert.equal(result.isError, undefined);
+    assert.match(result.content[0].text, /Page builder link: http/);
+    assert.equal(requests, before + 1);
+    const bad = await client.callTool({ name: "create_page", arguments: { sections: [] } });
+    assert.equal(bad.isError, true);
+    assert.match(client.getInstructions(), /create_page/);
+    await client.close();
   });
 });
 

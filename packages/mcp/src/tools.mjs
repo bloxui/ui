@@ -178,3 +178,105 @@ export function getSetupInstructions(registry, { packageManager = "npm" } = {}) 
     ...(docs ? ["", `Docs: ${docs}`] : []),
   ].join("\n");
 }
+
+// --- Pages ----------------------------------------------------------------------------------
+
+const quote = (values) => values.map((value) => `"${value}"`).join(", ");
+
+/** One setting of a section, as a Markdown list line, with what it takes. */
+function fieldLine(field, indent = "") {
+  const kinds = {
+    text: () => `text${field.maxLength ? `, up to ${field.maxLength} characters` : ""}`,
+    link: () => 'link ("#anchor", "/path" or "https://…")',
+    optionalLink: () => "link, or null to leave it out",
+    number: () => `number from ${field.min} to ${field.max}`,
+    toggle: () => "true or false",
+    date: () => 'date like "2026-03-14"',
+    select: () => `one of ${quote(field.options)}`,
+    strings: () => `list of text, up to ${field.max}${field.min ? `, at least ${field.min}` : ""}`,
+    list: () => `list of up to ${field.max}${field.min ? ` (at least ${field.min})` : ""}, each with:`,
+  };
+  const takes = (kinds[field.kind] ?? (() => field.kind))();
+  const extra = [field.optional ? "optional" : null, field.hint ?? null].filter(Boolean).join("; ");
+  const lines = [`${indent}- \`${field.key}\`: ${field.label}. ${takes}${extra ? ` (${extra})` : ""}`];
+  if (field.kind === "list") for (const child of field.fields) lines.push(fieldLine(child, `${indent}  `));
+  return lines.join("\n");
+}
+
+/** The sections a page can have and their settings, for writing a plan for create_page. */
+export async function getPageSections(registry, { types } = {}) {
+  const data = await registry.pageSections();
+  const all = data.sections.map((section) => section.type);
+  const unknown = (types ?? []).filter((type) => !all.includes(type));
+  if (unknown.length) throw new RegistryError(`${quote(unknown)} ${unknown.length === 1 ? "is not a section" : "are not sections"}. Sections: ${quote(all)}.`);
+  const chosen = types?.length ? data.sections.filter((section) => types.includes(section.type)) : data.sections;
+
+  const out = ["# Page sections", "", ...data.rules.map((rule) => `- ${rule}`), `- Up to ${data.maxSections} sections.`, ""];
+  for (const section of chosen) {
+    out.push(`## \`${section.type}\`: ${section.title} (${section.role})`, "", `${section.description}.`, "", ...section.fields.map((field) => fieldLine(field)), "");
+    if (types?.length) out.push("Defaults (what each setting shows when it is left out):", "", "```json", JSON.stringify(section.defaults, null, 2), "```", "");
+  }
+  out.push(
+    `Feature icons: ${quote(data.icons)}. Bento grid pictures: ${quote(data.visuals)}.`,
+    `Themes: ${quote(data.themes)}, a brand colour such as "#16a34a", or a theme builder link.`,
+  );
+  if (!types?.length) out.push("", "Pass `types` to see a section's defaults, which show the shape each list takes.");
+  return out.join("\n");
+}
+
+/** Turns a page plan into a page builder link, what to fix, and how to use the page. */
+export async function createPage(registry, { sections, theme, includeCode = false, packageManager = "npm" }) {
+  const page = await registry.createPage({ sections, ...(theme ? { theme } : {}) });
+  const out = [
+    "# Page ready",
+    "",
+    `Page builder link: ${page.link}`,
+    "",
+    "Give the user this link: it opens the page in the page builder, where they can see it at any screen size, in light or dark, and change anything. The link holds the whole page; nothing is stored on the site.",
+    "",
+    `Sections: ${page.sections.map((section) => `${section.title} (\`${section.type}\`)`).join(", ")}.${page.theme ? ` Theme: ${page.theme}.` : ""}`,
+    "",
+  ];
+  if (page.notes.length) {
+    out.push("## Fix these", "", "The page builder had to leave out or change these parts of the plan:", "", ...page.notes.map((note) => `- ${note}`), "", "Fix them and call create_page again.", "");
+  }
+  if (page.exampleContent?.length) {
+    out.push(
+      "## Still the example content",
+      "",
+      'These settings were left out, so they show the builder\'s made-up example product ("Nimbus"). Write them for the user\'s product, or leave the section out:',
+      "",
+      ...page.exampleContent.map((entry) => `- Section ${entry.section} (\`${entry.type}\`): ${quote(entry.keys)}`),
+      "",
+    );
+  }
+  if (page.checks?.length) out.push("## Worth fixing", "", ...page.checks.map((check) => `- ${check}`), "");
+  out.push(
+    "## Use it",
+    "",
+    "Start a new Next.js app with the page:",
+    "",
+    "```bash",
+    cliCommand(packageManager, `create my-site --page "${page.link}"`),
+    "```",
+    "",
+    "Or add it to a project that already uses Blox UI (it adds the blocks and the theme, and writes app/page.tsx; --out writes it elsewhere, and an existing page is kept unless --overwrite):",
+    "",
+    "```bash",
+    cliCommand(packageManager, `page "${page.link}"`),
+    "```",
+  );
+  if (includeCode) {
+    out.push(
+      "",
+      "## app/page.tsx",
+      "",
+      `It needs these blocks: \`${cliCommand(packageManager, `add ${page.blocks.join(" ")}`)}\`.`,
+      "",
+      "```tsx",
+      page.code.trimEnd(),
+      "```",
+    );
+  }
+  return out.join("\n");
+}

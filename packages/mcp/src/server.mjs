@@ -3,10 +3,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { createRegistry, PACKAGE_MANAGERS, RegistryError } from "./registry.mjs";
 import {
+  createPage,
   getComponentDocs,
   getComponentSource,
   getInstallCommand,
   getSetupInstructions,
+  getPageSections,
   listComponents,
   searchComponents,
 } from "./tools.mjs";
@@ -22,6 +24,8 @@ When building UI with Blox UI:
 4. Import them from the project's components folder, usually "@/components/ui/<name>".
 
 To start a new app rather than add to one, search for a template (e.g. "dashboard template" or "landing template") and use the create command its docs give. A page made in the page builder (a /builder?page=… link) goes into a project with \`npx @bloxui/cli@latest page "<link>"\`, or starts a new app with \`npx @bloxui/cli@latest create my-site --page "<link>"\`.
+
+To make a landing page or another marketing page, use the page builder: read get_page_sections (pass types to see a section's defaults), write a plan with the user's own product, copy and links, and call create_page. It answers with a page builder link the user opens to see and edit the page, and the commands that add it to their project. Fix whatever its notes list and call it again. Never present made-up facts as real: when the user hasn't given customer names, quotes, logos, prices or numbers, leave those sections out or tell the user they are placeholders to replace.
 
 To bring components the project already has up to date, run "npx @bloxui/cli@latest diff" to see what changed, then "npx @bloxui/cli@latest update" (or "update <name>"). It keeps the user's own edits; resolve any <<<<<<< conflict markers it leaves.`;
 
@@ -127,6 +131,46 @@ export function createServer({ registry = createRegistry() } = {}) {
       annotations: readOnly,
     },
     respond(async (args) => getSetupInstructions(registry, args)),
+  );
+
+  server.registerTool(
+    "get_page_sections",
+    {
+      title: "List page builder sections",
+      description:
+        "The sections a landing page can be made of (navbar, hero, features, pricing, FAQ, footer and more), each with its settings and limits. Read this before create_page.",
+      inputSchema: {
+        types: z.array(z.string()).optional().describe('Only these sections, with their defaults, e.g. ["pricing", "faq"]. Default: all, without defaults.'),
+      },
+      annotations: readOnly,
+    },
+    respond((args) => getPageSections(registry, args)),
+  );
+
+  server.registerTool(
+    "create_page",
+    {
+      title: "Make a page in the page builder",
+      description:
+        "Turns a page plan into a Blox UI page builder link the user can open, see and edit, plus the commands that add the page to their project. Checks the plan and lists anything it had to leave out or change. Nothing is stored.",
+      inputSchema: {
+        sections: z
+          .array(
+            z.object({
+              type: z.string().describe('A section from get_page_sections, e.g. "hero-section".'),
+              props: z.record(z.string(), z.unknown()).optional().describe("The settings to change; the rest keep their defaults."),
+            }),
+          )
+          .min(1)
+          .max(24)
+          .describe("The page's sections, top to bottom."),
+        theme: z.string().optional().describe('A theme name from get_page_sections (e.g. "Forest"), a brand colour like "#16a34a", or a theme builder link.'),
+        includeCode: z.boolean().optional().describe("Also return the page's app/page.tsx. Default false: the CLI command writes it for you."),
+        packageManager,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    respond((args) => createPage(registry, args)),
   );
 
   return server;

@@ -46,8 +46,14 @@ Then ask for UI in plain words, for example "Add a login page using Blox UI".
 | `get_component_source` | The source, with imports written for your project, optionally with what it imports |
 | `get_install_command` | The CLI command to add components, and what else it brings in |
 | `get_setup_instructions` | How to set up Blox UI in a new project |
+| `get_page_sections` | The sections a landing page can be made of in the page builder, with their settings and limits |
+| `create_page` | Turns the assistant's page plan into a page builder link you can open and edit, and lists anything it had to fix |
 
-Every tool only reads. Files change only when the assistant runs `@bloxui/cli`.
+Every tool only reads; `create_page` only makes a link, and nothing is stored on the site. Files change only when the assistant runs `@bloxui/cli`.
+
+## Make a page
+
+Ask for a page in plain words, for example "Make a landing page for BeanBox, a weekly coffee subscription, with Blox UI". The assistant writes it from the [page builder](https://bloxui-kit.vercel.app/builder)'s sections and gives you a link. Open it to see and change the page, then add it with `npx @bloxui/cli page "<link>"` or start a new app with `npx @bloxui/cli create my-site --page "<link>"`.
 
 ## Options
 
