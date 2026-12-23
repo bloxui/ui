@@ -43,7 +43,7 @@ const options = [
   ["--force", "init: recreate blox.json."],
   ["--theme <link>", "init, create: also use a theme from the theme builder."],
   ["--template <name>", "create: the template to start from."],
-  ["--page <link>", "create: start from a page made in the page builder."],
+  ["--page <link>", "create: start from a page or site made in the page builder."],
   ["--out <path>", "page: where to write the page (default app/page.tsx)."],
   ["--registry <url>", "Use another registry, a URL or a local folder."],
   ["--cwd <path>", "Run in another folder."],
@@ -157,7 +157,8 @@ export default async function CliPage() {
           <Link href="/builder" className="font-medium text-brand-text underline-offset-4 hover:underline">
             page builder
           </Link>
-          , with the blocks it uses and its theme.
+          , with the blocks it uses and its theme. A site made there brings every page, each in its own folder under{" "}
+          <Code>app/</Code>.
         </P>
       </Section>
 
@@ -173,6 +174,12 @@ export default async function CliPage() {
           blocks the page uses, writes the page to <Code>app/page.tsx</Code> (or <Code>src/app/page.tsx</Code>) with
           imports that match your project, and adds the page&apos;s theme. An existing page is kept unless you pass{" "}
           <Code>--overwrite</Code>; <Code>--out</Code> writes it somewhere else.
+        </P>
+        <P>
+          A link to a site of several pages writes each page to its own file, so its links work as they did in the
+          builder: <Code>/</Code> to <Code>app/page.tsx</Code>, <Code>/pricing</Code> to{" "}
+          <Code>app/pricing/page.tsx</Code>. Pages that already exist are kept unless you pass{" "}
+          <Code>--overwrite</Code>, and nothing is written until every page can be.
         </P>
       </Section>
 

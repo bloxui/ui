@@ -86,8 +86,8 @@ Starting from scratch? `npx @bloxui/cli create my-app --template dashboard` make
 | `npx @bloxui/cli list` | Show everything available |
 | `npx @bloxui/cli theme "<link>"` | Use a theme from the [theme builder](https://bloxui-kit.vercel.app/themes) |
 | `npx @bloxui/cli create my-app --template dashboard` | Start a new Next.js app from a [template](https://bloxui-kit.vercel.app/templates) |
-| `npx @bloxui/cli page "<link>"` | Add a page made in the [page builder](https://bloxui-kit.vercel.app/builder) |
-| `npx @bloxui/cli create my-site --page "<link>"` | Start a new Next.js app with a page from the page builder |
+| `npx @bloxui/cli page "<link>"` | Add a page or a whole site made in the [page builder](https://bloxui-kit.vercel.app/builder) |
+| `npx @bloxui/cli create my-site --page "<link>"` | Start a new Next.js app with a page or site from the page builder |
 | `npx @bloxui/cli diff` | See which of your components Blox UI has changed since you added them |
 | `npx @bloxui/cli update` | Bring in the latest versions, keeping the changes you made |
 

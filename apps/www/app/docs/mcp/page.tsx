@@ -32,7 +32,7 @@ const tools = [
   ["get_install_command", "The CLI command to add components, and the other components and packages it brings in."],
   ["get_setup_instructions", "How to set up Blox UI in a project that does not use it yet."],
   ["get_page_sections", "The sections a landing page can be made of in the page builder, with their settings and limits."],
-  ["create_page", "Turns the assistant’s page plan into a page builder link you can open and edit, and lists anything it had to fix."],
+  ["create_page", "Turns the assistant’s page or site plan into a page builder link you can open and edit, and lists anything it had to fix."],
 ] as const;
 
 export default async function McpPage() {
@@ -97,6 +97,7 @@ export default async function McpPage() {
         <P>Describe the page you want, for example:</P>
         <List>
           <li>“Make a landing page for BeanBox, a weekly coffee subscription, with Blox UI. Plans are $12 and $20 a month.”</li>
+          <li>“Make a website for my gym with Blox UI: a home page, pricing, classes and contact.”</li>
         </List>
         <P>
           The assistant writes the page from the{" "}
@@ -104,7 +105,7 @@ export default async function McpPage() {
             page builder
           </Link>
           ’s sections and gives you a link to it. Open the link to see the page at any screen size, in light or dark,
-          and change anything. Then add it with <Code>npx @bloxui/cli page "&lt;link&gt;"</Code>, or start a new app with{" "}
+          and change anything. A site of several pages shares one navbar and footer, and its pages link to each other. Then add it with <Code>npx @bloxui/cli page "&lt;link&gt;"</Code>, or start a new app with{" "}
           <Code>npx @bloxui/cli create my-site --page "&lt;link&gt;"</Code>.
         </P>
         <P>
