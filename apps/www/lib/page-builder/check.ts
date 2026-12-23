@@ -70,7 +70,7 @@ function explainValues(fields: Field[], input: Record<string, unknown>, at: stri
     }
   }
   if (unknown.length) {
-    const hint = unknown.includes("headingLevel") ? " Heading levels are set for you: the first hero, pricing, contact or blog section gets the page's h1." : "";
+    const hint = unknown.includes("headingLevel") ? " Heading levels are set for you: the first hero, pricing, contact, blog, changelog or content section gets the page's h1." : "";
     notes.push(`${at}: ${quoted(unknown)} ${unknown.length === 1 ? "is not a setting" : "are not settings"} here, so ${unknown.length === 1 ? "it was" : "they were"} left out. Settings: ${quoted([...known.keys()])}.${hint}`);
   }
 
@@ -267,7 +267,7 @@ function describeField(field: Field): Record<string, unknown> {
     case "select":
       return { ...base, options: field.options.map((option) => option.value) };
     case "strings":
-      return { ...base, max: field.max, ...(field.min ? { min: field.min } : {}) };
+      return { ...base, max: field.max, ...(field.min ? { min: field.min } : {}), ...(field.repeats ? { repeats: true } : {}) };
     case "list":
       return { ...base, max: field.max, ...(field.min ? { min: field.min } : {}), fields: field.fields.map(describeField) };
     case "optionalLink":
@@ -285,7 +285,7 @@ export function pageSections() {
     rules: [
       "A page is a list of sections. A navbar (role header) always comes first and a footer last; a page has at most one of each.",
       "props holds only the settings you change; anything left out keeps the default shown here.",
-      "Heading levels are set for you: the first hero, pricing, contact or blog section gets the page's h1.",
+      "Heading levels are set for you: the first hero, pricing, contact, blog, changelog or content section gets the page's h1.",
     ],
     sections: BLOCK_TYPES.map((type) => {
       const spec = blockSpec(type);

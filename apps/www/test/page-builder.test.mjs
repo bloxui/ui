@@ -235,3 +235,17 @@ test("Open in StackBlitz gives the app blox create --page makes", async () => {
     await rm(scratch, { recursive: true, force: true });
   }
 });
+
+test("values in order keep their repeats and empty places through a link", async () => {
+  const rows = [{ feature: "Fast", values: ["yes", "no", "no"] }, { feature: "Price", values: ["$5", "", "$9"] }];
+  const built = cleanPage({ sections: [{ type: "comparison", props: { columns: ["A", "B", "C"], rows } }] });
+  assert.deepEqual(built.sections[0].props.rows, rows);
+  assert.deepEqual((await decodePage(await encodePage(built))).sections[0].props.rows, rows);
+  assert.deepEqual(resolvePage(built)[0].values.rows, rows);
+  // Other text lists still drop repeats and empty entries.
+  const tidy = resolvePage(cleanPage({ sections: [{ type: "comparison", props: { columns: ["A", "A", " ", "B"] } }] }))[0].values.columns;
+  assert.deepEqual(tidy, ["A", "B"]);
+  const code = pageCode(built);
+  assert.match(code, /import \{ ComparisonBlock \} from "@\/components\/blocks\/comparison";/);
+  assert.match(code, /values: \["yes", "no", "no"\]/);
+});

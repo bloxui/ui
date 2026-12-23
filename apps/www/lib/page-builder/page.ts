@@ -113,8 +113,8 @@ export function cleanField(field: Field, value: unknown): FieldValue | undefined
       return field.options.some((option) => option.value === value) ? (value as string | number) : undefined;
     case "strings": {
       if (!Array.isArray(value)) return undefined;
-      const items = [...new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.slice(0, 120)))];
-      return items.slice(0, field.max);
+      const texts = value.filter((item): item is string => typeof item === "string").map((item) => item.slice(0, 120));
+      return (field.repeats ? texts : [...new Set(texts)]).slice(0, field.max);
     }
     case "list": {
       if (!Array.isArray(value)) return undefined;
@@ -227,8 +227,9 @@ export function tidyValues(fields: Field[], values: Values): Values {
     if ((field.kind === "link" || field.kind === "optionalLink") && typeof value === "string" && !safeHref(value)) {
       out = setValue(out, field.key, "#");
     } else if (field.kind === "strings" && Array.isArray(value)) {
-      const items = [...new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))];
-      out = setValue(out, field.key, items);
+      const texts = value.filter((item): item is string => typeof item === "string").map((item) => item.trim());
+      // Values in order, one per column, keep their places; other lists drop empty and repeated entries.
+      out = setValue(out, field.key, field.repeats ? texts : [...new Set(texts.filter(Boolean))]);
     } else if (field.kind === "list" && Array.isArray(value)) {
       out = setValue(
         out,
@@ -286,7 +287,7 @@ export function pageChecks(page: PageState): string[] {
   const checks: string[] = [];
   if (page.sections.length === 0) return ["The page is empty. Add a section to start."];
   if (!page.sections.some((section) => blockSpec(section.type).headingLevel)) {
-    checks.push("The page has no main heading (h1). Add a hero, pricing, contact or blog section.");
+    checks.push("The page has no main heading (h1). Add a hero, pricing, contact, blog, changelog or content section.");
   }
   if (!page.sections.some((section) => blockSpec(section.type).role === "section")) {
     checks.push("Add a section between the header and the footer.");

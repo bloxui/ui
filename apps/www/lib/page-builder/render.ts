@@ -8,7 +8,10 @@
 import { createElement, type ComponentType } from "react";
 import { BentoGridBlock, bentoVisuals } from "@blox-ui/ui/blocks/bento-grid";
 import { BlogPostsBlock } from "@blox-ui/ui/blocks/blog-posts";
+import { ChangelogBlock } from "@blox-ui/ui/blocks/changelog";
+import { ComparisonBlock } from "@blox-ui/ui/blocks/comparison";
 import { ContactBlock } from "@blox-ui/ui/blocks/contact";
+import { ContentBlock } from "@blox-ui/ui/blocks/content";
 import { CtaBlock } from "@blox-ui/ui/blocks/cta";
 import { FaqBlock } from "@blox-ui/ui/blocks/faq";
 import { FeaturesBlock } from "@blox-ui/ui/blocks/features";
@@ -16,8 +19,11 @@ import { FooterBlock } from "@blox-ui/ui/blocks/footer";
 import { HeroSectionBlock } from "@blox-ui/ui/blocks/hero-section";
 import { LogoCloudBlock } from "@blox-ui/ui/blocks/logo-cloud";
 import { NavbarBlock } from "@blox-ui/ui/blocks/navbar";
+import { NewsletterBlock } from "@blox-ui/ui/blocks/newsletter";
 import { PricingBlock } from "@blox-ui/ui/blocks/pricing";
 import { StatsBlock } from "@blox-ui/ui/blocks/stats";
+import { StepsBlock } from "@blox-ui/ui/blocks/steps";
+import { TeamBlock } from "@blox-ui/ui/blocks/team";
 import { TestimonialsBlock } from "@blox-ui/ui/blocks/testimonials";
 import * as Icons from "@blox-ui/ui/lib/icons";
 import { FEATURE_ICONS, type BlockType, type FieldValue, type Values } from "./blocks";
@@ -37,6 +43,12 @@ export const BLOCK_COMPONENTS: Record<BlockType, ComponentType<any>> = {
   cta: CtaBlock,
   contact: ContactBlock,
   "blog-posts": BlogPostsBlock,
+  team: TeamBlock,
+  steps: StepsBlock,
+  comparison: ComparisonBlock,
+  newsletter: NewsletterBlock,
+  changelog: ChangelogBlock,
+  content: ContentBlock,
   footer: FooterBlock,
 };
 
