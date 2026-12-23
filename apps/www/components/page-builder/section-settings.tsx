@@ -12,6 +12,9 @@ export type ChangeHandler = (key: string, value: FieldValue | undefined, field: 
 const NONE = "__none";
 const LINK_PLACEHOLDER = "#anchor, /page or https://…";
 
+/** The id of the list of links the builder suggests in link boxes: the site's pages and anchors. */
+export const LINK_SUGGESTIONS = "page-builder-links";
+
 function move<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
   const [item] = next.splice(from, 1);
@@ -47,6 +50,7 @@ function SettingField({ field, values, onChange, path }: { field: FieldSpec; val
           <Input
             value={typeof value === "string" ? value : ""}
             placeholder={field.placeholder ?? LINK_PLACEHOLDER}
+            list={LINK_SUGGESTIONS}
             spellCheck={false}
             autoComplete="off"
             onChange={(event) => set(field.optional && event.target.value === "" ? undefined : event.target.value)}
@@ -65,6 +69,7 @@ function SettingField({ field, values, onChange, path }: { field: FieldSpec; val
               <Input
                 value={typeof value === "string" ? value : ""}
                 placeholder={field.placeholder ?? LINK_PLACEHOLDER}
+                list={LINK_SUGGESTIONS}
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) => set(event.target.value)}

@@ -13,34 +13,67 @@ import {
   PopoverTrigger,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
   ToggleGroup,
   ToggleGroupItem,
 } from "@blox-ui/ui";
 import { ScaledFrame } from "@/components/scaled-frame";
-import { blockSpec, type BlockType, type FieldValue } from "@/lib/page-builder/blocks";
-import { arrange, decodePage, DEFAULT_PAGE, encodePage, pageChecks, PAGE_PRESETS, resolvePage, sectionValues, updateSection, type PageState } from "@/lib/page-builder/page";
+import { blockSpec, type BlockType, type FieldValue, type Values } from "@/lib/page-builder/blocks";
+import { arrange, DEFAULT_PAGE, pageChecks, PAGE_PRESETS, resolvePage, sectionValues, updateSection, type PageSection, type PageState } from "@/lib/page-builder/page";
+import {
+  decodeSite,
+  encodeSite,
+  freePath,
+  HOME_PATH,
+  linkChecks,
+  linkPath,
+  moveLinks,
+  normalizePath,
+  pageOf,
+  SITE_PRESETS,
+  siteFromPage,
+  siteHasSections,
+  type SiteState,
+} from "@/lib/page-builder/site";
 import { brandTokens, DEFAULT_THEME, FONTS, parseTheme, sameTheme, themeCss, THEME_PRESETS, themeQuery, type Theme } from "@/lib/theme";
 import { ExportDialog } from "./export-dialog";
+import { PageList, type NewPage } from "./page-list";
 import type { PreviewEvent, PreviewPageMessage } from "./page-preview";
 import { SectionList, type EditorSection } from "./section-list";
-import { Fields } from "./section-settings";
+import { Fields, LINK_SUGGESTIONS } from "./section-settings";
 
 // --- State with undo ------------------------------------------------------------------------
 
+/** A page of the site as the builder holds it: its own sections, with keys that stay with them. */
+interface EditorPage {
+  key: string;
+  name: string;
+  path: string;
+  sections: EditorSection[];
+}
+
+/** The site as the builder holds it. The navbar and footer are shared by every page. */
+interface EditorSite {
+  header: EditorSection | null;
+  footer: EditorSection | null;
+  pages: EditorPage[];
+}
+
 interface History {
-  past: EditorSection[][];
-  present: EditorSection[];
-  future: EditorSection[][];
+  past: EditorSite[];
+  present: EditorSite;
+  future: EditorSite[];
   /** The last change, so typing in one box is one undo step rather than one per letter. */
   last: string | null;
 }
 
 type Action =
-  | { type: "change"; sections: EditorSection[]; change: string | null }
-  | { type: "load"; sections: EditorSection[] }
+  | { type: "change"; site: EditorSite; change: string | null }
+  | { type: "load"; site: EditorSite }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -49,10 +82,10 @@ const LIMIT = 100;
 function reducer(state: History, action: Action): History {
   switch (action.type) {
     case "change":
-      if (action.change !== null && action.change === state.last) return { ...state, present: action.sections };
-      return { past: [...state.past, state.present].slice(-LIMIT), present: action.sections, future: [], last: action.change };
+      if (action.change !== null && action.change === state.last) return { ...state, present: action.site };
+      return { past: [...state.past, state.present].slice(-LIMIT), present: action.site, future: [], last: action.change };
     case "load":
-      return { past: [], present: action.sections, future: [], last: null };
+      return { past: [], present: action.site, future: [], last: null };
     case "undo": {
       const previous = state.past.at(-1);
       if (!previous) return state;
@@ -67,8 +100,33 @@ function reducer(state: History, action: Action): History {
 }
 
 let nextKey = 0;
-const withKeys = (page: PageState): EditorSection[] => page.sections.map((section) => ({ ...section, key: `section-${(nextKey += 1)}` }));
+const newKey = (kind: string) => `${kind}-${(nextKey += 1)}`;
+const withKey = (section: PageSection): EditorSection => ({ ...section, key: newKey("section") });
 const toPage = (sections: EditorSection[]): PageState => ({ sections: sections.map(({ type, props }) => ({ type, props })) });
+
+const toEditor = (site: SiteState): EditorSite => ({
+  header: site.header ? withKey(site.header) : null,
+  footer: site.footer ? withKey(site.footer) : null,
+  pages: site.pages.map((page) => ({ key: newKey("page"), name: page.name, path: page.path, sections: page.sections.map(withKey) })),
+});
+
+const strip = ({ type, props }: EditorSection): PageSection => ({ type, props });
+const toSite = (editor: EditorSite): SiteState => ({
+  header: editor.header ? strip(editor.header) : null,
+  footer: editor.footer ? strip(editor.footer) : null,
+  pages: editor.pages.map((page) => ({ name: page.name, path: page.path, sections: page.sections.map(strip) })),
+});
+
+const roleOf = (section: { type: BlockType }) => blockSpec(section.type).role;
+
+/** A ready-made page's own sections, without its navbar and footer. */
+const presetSections = (name: string) => (PAGE_PRESETS.find((preset) => preset.name === name)?.page.sections ?? []).filter((section) => roleOf(section) === "section");
+
+/** How many links the navbar can hold. */
+const NAVBAR_LINKS = (() => {
+  const field = blockSpec("navbar").fields.find((item) => item.key === "links");
+  return field?.kind === "list" ? field.max : 0;
+})();
 
 // --- Preview --------------------------------------------------------------------------------
 
@@ -229,11 +287,13 @@ function ShareButton({ link, disabled }: { link: string; disabled?: boolean }) {
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
+
 // --- Builder --------------------------------------------------------------------------------
 
 export function PageBuilder() {
-  const [history, dispatch] = React.useReducer(reducer, null, () => ({ past: [], present: withKeys(DEFAULT_PAGE), future: [], last: null }));
-  const sections = history.present;
+  const [history, dispatch] = React.useReducer(reducer, null, () => ({ past: [], present: toEditor(siteFromPage(DEFAULT_PAGE)), future: [], last: null }));
+  const editor = history.present;
+  const [currentKey, setCurrentKey] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [theme, setTheme] = React.useState<Theme>(DEFAULT_THEME);
   const [viewport, setViewport] = React.useState<Viewport>("desktop");
@@ -246,16 +306,38 @@ export function PageBuilder() {
   const frameReady = React.useRef(false);
   const scrollNext = React.useRef(false);
 
-  const page = React.useMemo(() => toPage(sections), [sections]);
+  // The page being edited; the home page when the one picked is gone (after undo, say).
+  const currentIndex = Math.max(0, editor.pages.findIndex((page) => page.key === currentKey));
+  const currentPage = editor.pages[currentIndex]!;
+  const multiPage = editor.pages.length > 1;
+
+  // The page as the list and the preview show it: the shared navbar, its sections, the shared footer.
+  const sections = React.useMemo(
+    () => [...(editor.header ? [editor.header] : []), ...currentPage.sections, ...(editor.footer ? [editor.footer] : [])],
+    [editor.header, editor.footer, currentPage.sections],
+  );
+  const site = React.useMemo(() => toSite(editor), [editor]);
+  const page = React.useMemo(() => pageOf(site, currentIndex), [site, currentIndex]);
   const resolved = React.useMemo(() => resolvePage(page), [page]);
-  const checks = pageChecks(page);
+  const checks = [...pageChecks(page), ...linkChecks(site)];
   const css = themeCss(theme, { light: ":root", dark: ":root.dark" });
   const selectedSection = sections.find((section) => section.key === selected) ?? null;
+  const shared = selectedSection !== null && roleOf(selectedSection) !== "section" && multiPage;
 
-  const change = (next: EditorSection[], changeKey: string | null = null) => dispatch({ type: "change", sections: next, change: changeKey });
+  const changeSite = (next: EditorSite, changeKey: string | null = null) => dispatch({ type: "change", site: next, change: changeKey });
+  /** Takes the current page's whole list back apart: the navbar and footer are the site's. */
+  const change = (next: EditorSection[], changeKey: string | null = null) =>
+    changeSite(
+      {
+        header: next.find((section) => roleOf(section) === "header") ?? null,
+        footer: next.find((section) => roleOf(section) === "footer") ?? null,
+        pages: editor.pages.map((item) => (item.key === currentPage.key ? { ...item, sections: next.filter((section) => roleOf(section) === "section") } : item)),
+      },
+      changeKey,
+    );
   const announce = (message: string) => setAnnouncement(message);
 
-  // A shared link opens with its page and theme.
+  // A shared link opens with its page or site and theme.
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setTheme(parseTheme(params));
@@ -265,19 +347,19 @@ export function PageBuilder() {
       setLoaded(true);
       return;
     }
-    decodePage(value).then((decoded) => {
-      if (decoded) dispatch({ type: "load", sections: withKeys(decoded) });
+    decodeSite(value).then((decoded) => {
+      if (decoded) dispatch({ type: "load", site: toEditor(decoded) });
       else setNotice("This link couldn't be read, so the builder opened with the SaaS landing page.");
       setLoaded(true);
     });
   }, []);
 
-  // Keep the address bar a link to this page. Debounced, as browsers limit history changes.
+  // Keep the address bar a link to this site. Debounced, as browsers limit history changes.
   React.useEffect(() => {
     if (!loaded) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const encoded = await encodePage(page);
+      const encoded = await encodeSite(site);
       if (cancelled) return;
       const query = themeQuery(theme);
       const path = `/builder?page=${encoded}${query ? `&${query}` : ""}`;
@@ -288,7 +370,7 @@ export function PageBuilder() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [page, theme, loaded]);
+  }, [site, theme, loaded]);
 
   // Send the page to the preview whenever it changes.
   const post = React.useCallback(() => {
@@ -297,16 +379,27 @@ export function PageBuilder() {
     const message: PreviewPageMessage = {
       source: "blox-builder",
       type: "page",
+      page: currentPage.key,
       sections: resolved.map((section, index) => ({ key: sections[index]!.key, type: section.type, values: section.values })),
       selected,
       scroll: scrollNext.current,
     };
     scrollNext.current = false;
     target.postMessage(message, window.location.origin);
-  }, [resolved, sections, selected]);
+  }, [resolved, sections, selected, currentPage.key]);
 
   React.useEffect(post, [post]);
   React.useEffect(() => applyToFrame(frame.current, css, dark), [css, dark]);
+
+  const showPage = React.useCallback(
+    (key: string) => {
+      const target = editor.pages.find((item) => item.key === key);
+      if (!target) return;
+      setCurrentKey(key);
+      announce(`Editing ${target.name} (${target.path}).`);
+    },
+    [editor.pages],
+  );
 
   React.useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -319,11 +412,16 @@ export function PageBuilder() {
         post();
       } else if (data.type === "select") {
         setSelected(data.key);
+      } else if (data.type === "navigate") {
+        // A link to another page of the site opens that page, as it would on the real site.
+        const path = linkPath(data.href);
+        const target = editor.pages.find((item) => item.path === path);
+        if (target && target.key !== currentPage.key) showPage(target.key);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [post, css, dark]);
+  }, [post, css, dark, editor.pages, currentPage.key, showPage]);
 
   // Undo and redo from the keyboard, except while typing, where they undo the text.
   React.useEffect(() => {
@@ -339,7 +437,7 @@ export function PageBuilder() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // A section removed by undo can't stay selected.
+  // A section removed by undo, or on another page, can't stay selected.
   React.useEffect(() => {
     if (selected && !sections.some((section) => section.key === selected)) setSelected(null);
   }, [sections, selected]);
@@ -350,19 +448,19 @@ export function PageBuilder() {
   };
 
   const add = (type: BlockType) => {
-    const [section] = withKeys({ sections: [{ type, props: {} }] });
+    const section = withKey({ type, props: {} });
     const role = blockSpec(type).role;
     const next = [...sections];
-    if (role === "header") next.unshift(section!);
-    else if (role === "footer") next.push(section!);
+    if (role === "header") next.unshift(section);
+    else if (role === "footer") next.push(section);
     else {
       // After the selected section, or else before the footer.
-      const at = selectedSection && blockSpec(selectedSection.type).role === "section" ? next.indexOf(selectedSection) + 1 : next.findIndex((item) => blockSpec(item.type).role === "footer");
-      next.splice(at === -1 ? next.length : at, 0, section!);
+      const at = selectedSection && roleOf(selectedSection) === "section" ? next.indexOf(selectedSection) + 1 : next.findIndex((item) => roleOf(item) === "footer");
+      next.splice(at === -1 ? next.length : at, 0, section);
     }
     change(next);
-    select(section!.key);
-    announce(`${blockSpec(type).title} added.`);
+    select(section.key);
+    announce(`${blockSpec(type).title} added${role !== "section" && multiPage ? " to every page" : ""}.`);
   };
 
   const move = (key: string, to: number) => {
@@ -379,11 +477,11 @@ export function PageBuilder() {
     const index = sections.findIndex((section) => section.key === key);
     const original = sections[index];
     if (!original) return;
-    const [copy] = withKeys({ sections: [{ type: original.type, props: original.props }] });
+    const copy = withKey({ type: original.type, props: original.props });
     const next = [...sections];
-    next.splice(index + 1, 0, copy!);
+    next.splice(index + 1, 0, copy);
     change(next);
-    select(copy!.key);
+    select(copy.key);
     announce(`${blockSpec(original.type).title} duplicated.`);
   };
 
@@ -392,7 +490,7 @@ export function PageBuilder() {
     if (!section) return;
     change(sections.filter((item) => item.key !== key));
     if (selected === key) setSelected(null);
-    announce(`${blockSpec(section.type).title} removed. Undo brings it back.`);
+    announce(`${blockSpec(section.type).title} removed${roleOf(section) !== "section" && multiPage ? " from every page" : ""}. Undo brings it back.`);
   };
 
   const edit = (key: string, value: FieldValue | undefined, field: string) => {
@@ -410,11 +508,33 @@ export function PageBuilder() {
   };
 
   const startFrom = (name: string) => {
+    const sitePreset = SITE_PRESETS.find((item) => item.name === name);
+    if (sitePreset) {
+      changeSite(toEditor(sitePreset.site));
+      setCurrentKey(null);
+      setSelected(null);
+      announce(`Started from ${sitePreset.name}, with ${sitePreset.site.pages.length} pages. Undo brings your site back.`);
+      return;
+    }
     const preset = PAGE_PRESETS.find((item) => item.name === name);
     if (!preset) return;
-    change(withKeys(preset.page));
     setSelected(null);
-    announce(`Started from ${preset.name}. Undo brings your page back.`);
+    if (!multiPage) {
+      // A one-page site is just this page: everything is replaced, the navbar and footer too.
+      const next = toEditor(siteFromPage(preset.page, currentPage.name));
+      changeSite({ ...next, pages: [{ ...next.pages[0]!, key: currentPage.key }] });
+      announce(`Started from ${preset.name}. Undo brings your page back.`);
+      return;
+    }
+    // In a site, only this page changes. The shared navbar and footer stay, or come from the
+    // ready-made page when the site has none yet.
+    const from = siteFromPage(preset.page);
+    changeSite({
+      header: editor.header ?? (from.header ? withKey(from.header) : null),
+      footer: editor.footer ?? (from.footer ? withKey(from.footer) : null),
+      pages: editor.pages.map((item) => (item.key === currentPage.key ? { ...item, sections: from.pages[0]!.sections.map(withKey) } : item)),
+    });
+    announce(`${currentPage.name} now has the ${preset.name} page's sections. Undo brings them back.`);
   };
 
   const resetSection = () => {
@@ -422,6 +542,69 @@ export function PageBuilder() {
     change(sections.map((section) => (section.key === selectedSection.key ? { ...section, props: {} } : section)));
     announce(`${blockSpec(selectedSection.type).title} reset to its defaults.`);
   };
+
+  // --- Pages --------------------------------------------------------------------------------
+
+  const navbarLinks = editor.header?.type === "navbar" ? ((sectionValues(editor.header).links as Values[] | undefined) ?? []) : null;
+  const canLink = navbarLinks !== null && navbarLinks.length < NAVBAR_LINKS;
+
+  const addPage = ({ name, path, start, addToNavbar }: NewPage) => {
+    const added: EditorPage = { key: newKey("page"), name, path, sections: presetSections(start).map(withKey) };
+    let header = editor.header;
+    if (addToNavbar && header && navbarLinks && navbarLinks.length < NAVBAR_LINKS) {
+      header = { ...header, ...updateSection(header, "links", [...navbarLinks, { label: name, href: path }]) };
+    }
+    changeSite({ ...editor, header, pages: [...editor.pages, added] });
+    setCurrentKey(added.key);
+    setSelected(null);
+    announce(`${name} added at ${path}${header !== editor.header ? ", with a link in the navbar" : ""}.`);
+  };
+
+  const editPage = (key: string, { name, path }: { name: string; path: string }) => {
+    const target = editor.pages.find((item) => item.key === key);
+    if (!target) return;
+    const from = target.path;
+    // Links to the page follow it to its new path.
+    const relink = (section: EditorSection | null) => (section && from !== path ? { ...section, props: moveLinks(section, from, path).props } : section);
+    changeSite({
+      header: relink(editor.header),
+      footer: relink(editor.footer),
+      pages: editor.pages.map((item) => ({
+        ...item,
+        ...(item.key === key ? { name, path } : {}),
+        sections: from !== path ? item.sections.map((section) => relink(section)!) : item.sections,
+      })),
+    });
+    announce(from !== path ? `${name} moved to ${path}, and links to it with it.` : `Page renamed to ${name}.`);
+  };
+
+  const duplicatePage = (key: string) => {
+    const index = editor.pages.findIndex((item) => item.key === key);
+    const original = editor.pages[index];
+    if (!original) return;
+    const path = freePath(normalizePath(`${original.path === HOME_PATH ? "/home" : original.path}-copy`), editor.pages.map((item) => item.path));
+    const copy: EditorPage = { key: newKey("page"), name: `${original.name} copy`.slice(0, 40), path, sections: original.sections.map((section) => withKey(strip(section))) };
+    const pages = [...editor.pages];
+    pages.splice(index + 1, 0, copy);
+    changeSite({ ...editor, pages });
+    setCurrentKey(copy.key);
+    setSelected(null);
+    announce(`${original.name} duplicated as ${copy.name} at ${copy.path}.`);
+  };
+
+  const removePage = (key: string) => {
+    const target = editor.pages.find((item) => item.key === key);
+    if (!target || target.path === HOME_PATH) return;
+    changeSite({ ...editor, pages: editor.pages.filter((item) => item.key !== key) });
+    if (target.key === currentPage.key) setCurrentKey(null);
+    announce(`${target.name} removed. Undo brings it back.`);
+  };
+
+  // Suggestions for link boxes: the site's pages and this page's anchors.
+  const suggestions = [
+    ...editor.pages.map((item) => ({ value: item.path, label: item.name })),
+    ...resolved.flatMap((section) => (blockSpec(section.type).hasId && typeof section.values.id === "string" ? [{ value: `#${section.values.id}`, label: blockSpec(section.type).title }] : [])),
+  ];
 
   const Viewport = VIEWPORTS[viewport];
 
@@ -436,18 +619,34 @@ export function PageBuilder() {
           {notice}
         </p>
       ) : null}
+      <datalist id={LINK_SUGGESTIONS}>
+        {suggestions.map((item) => (
+          <option key={item.value} value={item.value} label={item.label} />
+        ))}
+      </datalist>
 
       <div className="flex flex-wrap items-center gap-2">
         <Select value="" onValueChange={startFrom}>
-          <SelectTrigger size="sm" className="w-44" aria-label="Start from a ready-made page">
+          <SelectTrigger size="sm" className="w-44" aria-label={multiPage ? "Start from a ready-made site, or fill this page from a ready-made page" : "Start from a ready-made site or page"}>
             <SelectValue placeholder="Start from…" />
           </SelectTrigger>
           <SelectContent>
-            {PAGE_PRESETS.map((preset) => (
-              <SelectItem key={preset.name} value={preset.name}>
-                {preset.name}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectLabel>Sites</SelectLabel>
+              {SITE_PRESETS.map((preset) => (
+                <SelectItem key={preset.name} value={preset.name}>
+                  {preset.name} ({preset.site.pages.length} pages)
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectGroup>
+              <SelectLabel>{multiPage ? `Pages, for ${currentPage.name}` : "Pages"}</SelectLabel>
+              {PAGE_PRESETS.map((preset) => (
+                <SelectItem key={preset.name} value={preset.name}>
+                  {preset.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
         <div className="flex items-center">
@@ -460,7 +659,7 @@ export function PageBuilder() {
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ShareButton link={link} disabled={!link} />
-          <ExportDialog page={page} theme={theme} link={link} disabled={!link || sections.length === 0} />
+          <ExportDialog site={site} theme={theme} link={link} disabled={!link || !siteHasSections(site)} />
         </div>
       </div>
 
@@ -472,22 +671,39 @@ export function PageBuilder() {
           "xl:grid-cols-[16rem_minmax(0,1fr)_20rem] xl:[grid-template-areas:'list_preview_settings']",
         )}
       >
-        <section aria-labelledby="page-sections-heading" className="min-w-0 space-y-3 [grid-area:list]">
-          <h2 id="page-sections-heading" className="text-sm font-semibold">
-            Sections
-          </h2>
-          <SectionList sections={sections} selected={selected} onSelect={select} onMove={move} onDuplicate={duplicate} onRemove={remove} onAdd={add} />
-          {checks.length ? (
-            <ul className="space-y-1.5">
-              {checks.map((check) => (
-                <li key={check} className="flex gap-2 text-xs text-muted">
-                  <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning-text" />
-                  {check}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
+        <div className="min-w-0 space-y-5 [grid-area:list]">
+          <section aria-labelledby="page-pages-heading" className="space-y-3">
+            <h2 id="page-pages-heading" className="text-sm font-semibold">
+              Pages
+            </h2>
+            <PageList
+              pages={editor.pages.map((item) => ({ key: item.key, name: item.name, path: item.path, sections: item.sections.length }))}
+              current={currentPage.key}
+              canLink={canLink}
+              onSelect={showPage}
+              onAdd={addPage}
+              onEdit={editPage}
+              onDuplicate={duplicatePage}
+              onRemove={removePage}
+            />
+          </section>
+          <section aria-labelledby="page-sections-heading" className="space-y-3">
+            <h2 id="page-sections-heading" className="text-sm font-semibold">
+              {multiPage ? `Sections on ${currentPage.name}` : "Sections"}
+            </h2>
+            <SectionList sections={sections} selected={selected} shared={multiPage} onSelect={select} onMove={move} onDuplicate={duplicate} onRemove={remove} onAdd={add} />
+            {checks.length ? (
+              <ul className="space-y-1.5">
+                {checks.map((check) => (
+                  <li key={check} className="flex gap-2 text-xs text-muted">
+                    <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning-text" />
+                    {check}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        </div>
 
         <section aria-label="Preview" className="min-w-0 space-y-2 [grid-area:preview] lg:sticky lg:top-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -501,6 +717,7 @@ export function PageBuilder() {
                 );
               })}
             </ToggleGroup>
+            {multiPage ? <p className="min-w-0 truncate font-mono text-xs text-muted">{currentPage.path}</p> : null}
             <div className="flex items-center gap-2">
               <ToggleGroup type="single" variant="outline" size="sm" value={dark ? "dark" : "light"} onValueChange={(value) => value && setDark(value === "dark")} aria-label="Preview mode">
                 <ToggleGroupItem value="light" aria-label="Light">
@@ -517,13 +734,16 @@ export function PageBuilder() {
             <ScaledFrame
               ref={frame}
               src="/builder/preview"
-              title={`Preview of the page, ${Viewport.label.toLowerCase()} width`}
+              title={`Preview of ${multiPage ? `the ${currentPage.name} page` : "the page"}, ${Viewport.label.toLowerCase()} width`}
               width={Viewport.width}
               onLoad={() => applyToFrame(frame.current, css, dark)}
               className="h-[36rem] rounded-xl border border-border bg-bg lg:h-[calc(100dvh-10.5rem)]"
             />
           </div>
-          <p className="text-xs text-muted">Click a section in the preview to edit it. Links don&apos;t leave the preview.</p>
+          <p className="text-xs text-muted">
+            Click a section in the preview to edit it.{" "}
+            {multiPage ? "Links to the site's pages open them; other links don't leave the preview." : "Links don't leave the preview."}
+          </p>
         </section>
 
         <section
@@ -537,7 +757,9 @@ export function PageBuilder() {
                   <h2 id="page-settings-heading" className="font-semibold">
                     {blockSpec(selectedSection.type).title}
                   </h2>
-                  <p className="text-sm text-muted">{blockSpec(selectedSection.type).description}.</p>
+                  <p className="text-sm text-muted">
+                    {blockSpec(selectedSection.type).description}.{shared ? " It is on every page, so changes show everywhere." : ""}
+                  </p>
                 </div>
                 <div className="flex shrink-0">
                   <Button

@@ -15,6 +15,8 @@ export interface PreviewSection {
 export interface PreviewPageMessage {
   source: "blox-builder";
   type: "page";
+  /** Which page of the site this is; a new one starts at the top. */
+  page: string;
   sections: PreviewSection[];
   selected: string | null;
   /** Scroll the selected section into view, when it was picked outside the preview. */
@@ -22,9 +24,10 @@ export interface PreviewPageMessage {
 }
 
 /** Preview → builder. */
-export type PreviewEvent = { source: "blox-builder-preview"; type: "ready" } | { source: "blox-builder-preview"; type: "select"; key: string };
+type PreviewEventBody = { type: "ready" } | { type: "select"; key: string } | { type: "navigate"; href: string };
+export type PreviewEvent = { source: "blox-builder-preview" } & PreviewEventBody;
 
-const send = (event: { type: "ready" } | { type: "select"; key: string }) => {
+const send = (event: PreviewEventBody) => {
   window.parent.postMessage({ source: "blox-builder-preview", ...event }, window.location.origin);
 };
 
@@ -65,7 +68,8 @@ function Outline({ box, label, selected }: { box: Box; label: string; selected: 
 /**
  * The page the builder is making, rendered with the real blocks inside the preview frame. It
  * takes the page from the builder by message, and reports which section was clicked. Links
- * stay put, so clicking around never leaves the preview.
+ * stay put, so clicking around never leaves the preview; a link to a page of the site asks the
+ * builder to show that page.
  */
 export function PagePreview() {
   const [page, setPage] = React.useState<PreviewPageMessage | null>(null);
@@ -73,6 +77,7 @@ export function PagePreview() {
   const [boxes, setBoxes] = React.useState<Record<string, Box>>({});
   const wrappers = React.useRef(new Map<string, HTMLDivElement>());
   const pendingScroll = React.useRef<string | null>(null);
+  const shownPage = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -80,6 +85,9 @@ export function PagePreview() {
       const data = event.data as PreviewPageMessage | undefined;
       if (data?.source !== "blox-builder" || data.type !== "page") return;
       if (data.scroll && data.selected) pendingScroll.current = data.selected;
+      // Another page of the site opens at its top, as following a link would.
+      if (shownPage.current !== null && shownPage.current !== data.page) window.scrollTo({ top: 0 });
+      shownPage.current = data.page;
       setPage(data);
     };
     window.addEventListener("message", onMessage);
@@ -92,7 +100,12 @@ export function PagePreview() {
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       if (!target) return;
-      if (target.closest("a[href]")) event.preventDefault();
+      const anchor = target.closest("a[href]");
+      if (anchor) {
+        event.preventDefault();
+        const href = anchor.getAttribute("href") ?? "";
+        if (href.startsWith("/") && !href.startsWith("//")) send({ type: "navigate", href });
+      }
       const key = target.closest<HTMLElement>("[data-section]")?.dataset.section;
       if (key) send({ type: "select", key });
     };

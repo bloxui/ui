@@ -1,15 +1,32 @@
 /**
  * Pages written by someone other than the builder, such as an AI assistant through the Blox UI
- * MCP server. A page plan ({ sections, theme }) becomes the same clean page a share link gives,
- * plus notes in plain words on everything that had to be left out or changed, so the writer
- * can fix it. Also describes the sections and their settings for that writer.
+ * MCP server. A page plan ({ sections, theme }) or a site plan ({ pages, theme }) becomes the
+ * same clean page or site a share link gives, plus notes in plain words on everything that had
+ * to be left out or changed, so the writer can fix it. Also describes the sections and their
+ * settings for that writer.
  *
  * No React or Next here: the /builder/sections and /builder/link endpoints wrap these, and the
  * tests and the MCP server's tests call them directly.
  */
 
 import { BENTO_VISUALS, BLOCK_TYPES, blockSpec, FEATURE_ICONS, isBlockType, type BlockType, type Field, type Values } from "./blocks.ts";
-import { cleanField, cleanPage, encodePage, getValue, MAX_SECTIONS, pageBlocks, pageChecks, pageCode, sameValue, sectionValues, type PageState } from "./page.ts";
+import { cleanField, cleanPage, encodePage, getValue, MAX_LINK_DATA, MAX_SECTIONS, pageBlocks, pageChecks, pageCode, sameValue, sectionValues, type PageSection, type PageState } from "./page.ts";
+import {
+  cleanName,
+  cleanSite,
+  encodeSite,
+  HOME_PATH,
+  isPagePath,
+  MAX_NAME_LENGTH,
+  MAX_PAGES,
+  normalizePath,
+  pageOf,
+  pathFromName,
+  siteBlocks,
+  siteChecks,
+  siteFiles,
+  type SiteState,
+} from "./site.ts";
 import { brandFromHex, DEFAULT_THEME, parseTheme, THEME_PRESETS, themeQuery, type Theme } from "../theme.ts";
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -202,26 +219,32 @@ export interface PlanResult {
   notes: string[];
 }
 
+/** The sections of a plan that can be used, with notes on the rest. `at` names where they are. */
+function readSections(list: unknown[], at: (index: number) => string, notes: string[]) {
+  const usable: { type: BlockType; props: Record<string, unknown> }[] = [];
+  list.forEach((entry, index) => {
+    const where = at(index);
+    if (!isPlainObject(entry)) return notes.push(`${where} was left out: each section is an object with "type" and "props".`);
+    if (!isBlockType(entry.type)) {
+      return notes.push(`${where} was left out: ${shown(entry.type)} is not a section. Sections: ${quoted(BLOCK_TYPES)}.`);
+    }
+    if (entry.props !== undefined && !isPlainObject(entry.props)) {
+      notes.push(`${where} (${entry.type}): "props" must be an object, so the defaults were used.`);
+    } else if (entry.props) {
+      explainValues(blockSpec(entry.type).fields, entry.props, `${where} (${entry.type})`, notes);
+    }
+    usable.push({ type: entry.type, props: isPlainObject(entry.props) ? entry.props : {} });
+  });
+  return usable;
+}
+
 /** A page plan, cleaned exactly as a share link is, with notes on what changed. */
 export function readPagePlan(plan: unknown): PlanResult {
   const notes: string[] = [];
   if (!isPlainObject(plan) || !Array.isArray(plan.sections)) {
     return { page: { sections: [] }, theme: null, notes: ['A page plan is an object with "sections": a list of { "type", "props" }.'] };
   }
-  const usable: { type: string; props: unknown }[] = [];
-  plan.sections.forEach((entry, index) => {
-    const at = `Section ${index + 1}`;
-    if (!isPlainObject(entry)) return notes.push(`${at} was left out: each section is an object with "type" and "props".`);
-    if (!isBlockType(entry.type)) {
-      return notes.push(`${at} was left out: ${shown(entry.type)} is not a section. Sections: ${quoted(BLOCK_TYPES)}.`);
-    }
-    if (entry.props !== undefined && !isPlainObject(entry.props)) {
-      notes.push(`${at} (${entry.type}): "props" must be an object, so the defaults were used.`);
-    } else if (entry.props) {
-      explainValues(blockSpec(entry.type).fields, entry.props, `${at} (${entry.type})`, notes);
-    }
-    usable.push({ type: entry.type, props: isPlainObject(entry.props) ? entry.props : {} });
-  });
+  const usable = readSections(plan.sections, (index) => `Section ${index + 1}`, notes);
   if (usable.length > MAX_SECTIONS) notes.push(`A page holds up to ${MAX_SECTIONS} sections; the rest were left out.`);
   orderNotes(usable.slice(0, MAX_SECTIONS).map((section) => section.type), notes);
 
@@ -230,20 +253,129 @@ export function readPagePlan(plan: unknown): PlanResult {
   return { page: cleanPage({ sections: usable }), theme, notes };
 }
 
-/** What /builder/link answers: the page as a builder link, its code, and what to fix. */
+export interface SitePlanResult {
+  site: SiteState;
+  theme: Theme | null;
+  notes: string[];
+}
+
+/**
+ * A site plan: { pages: [{ name, path, sections }], theme }. The site has one navbar and one
+ * footer, shared by every page, so they may sit on any page (usually the home page). Any other
+ * navbar or footer that differs from the first is left out, with a note.
+ */
+export function readSitePlan(plan: unknown): SitePlanResult {
+  const notes: string[] = [];
+  const empty = { site: cleanSite({}), theme: null };
+  if (!isPlainObject(plan) || !Array.isArray(plan.pages) || plan.pages.length === 0) {
+    return { ...empty, notes: ['A site plan is an object with "pages": a list of { "name", "path", "sections" }.'] };
+  }
+  if (plan.sections !== undefined) notes.push('Give "sections" for one page or "pages" for a site, not both. The pages were used.');
+  if (plan.pages.length > MAX_PAGES) notes.push(`A site holds up to ${MAX_PAGES} pages; the rest were left out.`);
+
+  const pages: { name: string; path: string; sections: PageSection[] }[] = [];
+  const shared: Record<"header" | "footer", { section: PageSection; at: string } | null> = { header: null, footer: null };
+
+  plan.pages.slice(0, MAX_PAGES).forEach((entry, index) => {
+    const label = isPlainObject(entry) && typeof entry.name === "string" && entry.name.trim() ? `Page ${index + 1} ("${entry.name.trim().slice(0, MAX_NAME_LENGTH)}")` : `Page ${index + 1}`;
+    if (!isPlainObject(entry)) return notes.push(`${label} was left out: each page is an object with "name", "path" and "sections".`);
+
+    // The path: as given when it can be used, else made from what was given or from the name.
+    let path = typeof entry.path === "string" ? entry.path.trim() : "";
+    if (!isPagePath(path as unknown)) {
+      const fixed = path ? normalizePath(path.startsWith("/") ? path : `/${path}`) : pathFromName(typeof entry.name === "string" ? entry.name : "");
+      // A path that had to be fixed never becomes the home page; only "/" itself does.
+      if (isPagePath(fixed) && fixed !== HOME_PATH) {
+        notes.push(`${label}: ${path ? `the path ${shown(entry.path)} became` : "has no path, so it got"} "${fixed}". Paths are "/" or lowercase words with dashes, like "/pricing" or "/docs/start".`);
+        path = fixed;
+      } else {
+        return notes.push(`${label} was left out: ${shown(entry.path ?? null)} can't be a path. Give one like "/pricing" ("/" is the home page).`);
+      }
+    }
+    if (pages.some((page) => page.path === path)) return notes.push(`${label} was left out: another page already uses "${path}".`);
+    if (typeof entry.name === "string" && entry.name.trim().length > MAX_NAME_LENGTH) notes.push(`${label}: the name was cut to ${MAX_NAME_LENGTH} characters.`);
+
+    const list = Array.isArray(entry.sections) ? entry.sections : [];
+    if (!Array.isArray(entry.sections)) notes.push(`${label} has no "sections" list, so it is empty.`);
+    const usable = readSections(list, (at) => `${label}, section ${at + 1}`, notes);
+    if (usable.filter((section) => blockSpec(section.type).role === "section").length > MAX_SECTIONS) {
+      notes.push(`${label} holds up to ${MAX_SECTIONS} sections; the rest were left out.`);
+    }
+
+    const own: PageSection[] = [];
+    for (const section of cleanPage({ sections: usable.filter((item) => blockSpec(item.type).role === "section") }).sections) own.push(section);
+    // Navbars and footers: the first of each is the site's; one that differs is left out.
+    for (const role of ["header", "footer"] as const) {
+      for (const item of usable.filter((section) => blockSpec(section.type).role === role)) {
+        const [clean] = cleanPage({ sections: [item] }).sections;
+        if (!clean) continue;
+        const first = shared[role];
+        const what = role === "header" ? "navbar" : "footer";
+        if (!first) shared[role] = { section: clean, at: label };
+        else if (!sameValue(clean.props, first.section.props) || clean.type !== first.section.type) {
+          notes.push(`${label}: a site has one ${what}, shared by every page, so this page's ${what} was left out. The one on ${first.at} is used; put every change there.`);
+        }
+      }
+    }
+    pages.push({ name: cleanName(entry.name, path), path, sections: own });
+  });
+
+  if (pages.length && !pages.some((page) => page.path === HOME_PATH)) {
+    notes.push(`No page has the path "/", so ${pages[0]!.name} became the home page. Give the home page the path "/".`);
+  }
+  const { theme, note } = readTheme(plan.theme);
+  if (note) notes.push(note);
+  return { site: cleanSite({ header: shared.header?.section ?? null, footer: shared.footer?.section ?? null, pages }), theme, notes };
+}
+
+const sectionList = (page: PageState) => page.sections.map((section) => ({ type: section.type, title: blockSpec(section.type).title }));
+
+/** What /builder/link answers for a site plan: the site as a builder link, every page's code, and what to fix. */
+async function createSiteLink(plan: Record<string, unknown>, origin: string) {
+  const { site, theme, notes } = readSitePlan(plan);
+  if (!site.header && !site.footer && site.pages.every((page) => page.sections.length === 0)) {
+    return { status: 400, body: { error: "The site has no sections it can use.", notes } };
+  }
+  const encoded = await encodeSite(site);
+  if (encoded.length > MAX_LINK_DATA) return { status: 413, body: { error: "The site is too long for a link. Use fewer pages, or fewer or shorter sections.", notes } };
+  const query = theme ? themeQuery(theme) : "";
+  const files = siteFiles(site);
+  return {
+    status: 200,
+    body: {
+      link: `${origin}/builder?page=${encoded}${query ? `&${query}` : ""}`,
+      pages: site.pages.map((page, index) => ({ name: page.name, path: page.path, file: files[index]!.file, sections: sectionList(pageOf(site, index)), code: files[index]!.code })),
+      sections: sectionList(pageOf(site, 0)),
+      blocks: siteBlocks(site),
+      notes,
+      checks: siteChecks(site),
+      // The navbar and footer are the same on every page, so only the home page lists them.
+      exampleContent: site.pages.flatMap((page, index) =>
+        exampleContent(pageOf(site, index))
+          .filter((entry) => index === 0 || blockSpec(entry.type as BlockType).role === "section")
+          .map((entry) => ({ page: page.path, ...entry })),
+      ),
+      ...(query ? { theme: query } : {}),
+      code: files[0]!.code,
+    },
+  };
+}
+
+/** What /builder/link answers: the page (or site) as a builder link, its code, and what to fix. */
 export async function createPageLink(plan: unknown, origin: string) {
+  if (isPlainObject(plan) && plan.pages !== undefined) return createSiteLink(plan, origin);
   const { page, theme, notes } = readPagePlan(plan);
   if (page.sections.length === 0) {
     return { status: 400, body: { error: "The page has no sections it can use.", notes } };
   }
   const encoded = await encodePage(page);
-  if (encoded.length > 40_000) return { status: 413, body: { error: "The page is too long for a link. Use fewer or shorter sections.", notes } };
+  if (encoded.length > MAX_LINK_DATA) return { status: 413, body: { error: "The page is too long for a link. Use fewer or shorter sections.", notes } };
   const query = theme ? themeQuery(theme) : "";
   return {
     status: 200,
     body: {
       link: `${origin}/builder?page=${encoded}${query ? `&${query}` : ""}`,
-      sections: page.sections.map((section) => ({ type: section.type, title: blockSpec(section.type).title })),
+      sections: sectionList(page),
       blocks: pageBlocks(page),
       notes,
       checks: pageChecks(page),
@@ -282,10 +414,13 @@ export function pageSections() {
   return {
     format: 1,
     maxSections: MAX_SECTIONS,
+    maxPages: MAX_PAGES,
     rules: [
       "A page is a list of sections. A navbar (role header) always comes first and a footer last; a page has at most one of each.",
       "props holds only the settings you change; anything left out keeps the default shown here.",
       "Heading levels are set for you: the first hero, pricing, contact or blog section gets the page's h1.",
+      `A site is a list of up to ${MAX_PAGES} pages, each { name, path, sections }. The home page has the path "/"; others are lowercase words with dashes, like "/pricing" or "/docs/start".`,
+      "Every page of a site shares one navbar and one footer: put them on the home page only. Link pages to each other with their paths, e.g. \"/pricing\" or \"/#features\".",
     ],
     sections: BLOCK_TYPES.map((type) => {
       const spec = blockSpec(type);

@@ -1,10 +1,11 @@
 /**
- * A whole Next.js app with the builder's page in it, as { path: content }, for opening in
- * StackBlitz. Matches what `blox create my-site --page <link>` makes: the starter template,
- * the blocks the page uses with everything they need, the page and the theme.
+ * A whole Next.js app with the builder's page or site in it, as { path: content }, for opening
+ * in StackBlitz. Matches what `blox create my-site --page <link>` makes: the starter template,
+ * the blocks the pages use with everything they need, every page and the theme.
  */
 
-import { pageBlocks, pageCode, type PageState } from "./page.ts";
+import type { PageState } from "./page.ts";
+import { siteBlocks, siteFiles, siteFromPage, type SiteState } from "./site.ts";
 
 interface RegistryItem {
   name: string;
@@ -19,14 +20,19 @@ const folders: Record<string, string> = { ui: "components/ui", block: "component
 
 const THEME_FILE = "styles/blox-theme.css";
 
-/**
- * `starter` is the starter app's files (from /templates/starter/files); `load` reads a registry
- * item (from /r/<name>.json). `themeCss` is the theme's CSS when the page has one.
- */
-export async function pageProject(
-  page: PageState,
-  { starter, load, themeCss }: { starter: Record<string, string>; load: (name: string) => Promise<RegistryItem>; themeCss?: string },
-): Promise<Record<string, string>> {
+interface ProjectOptions {
+  /** The starter app's files (from /templates/starter/files). */
+  starter: Record<string, string>;
+  /** Reads a registry item (from /r/<name>.json). */
+  load: (name: string) => Promise<RegistryItem>;
+  /** The theme's CSS, when the page has one. */
+  themeCss?: string;
+}
+
+/** A single page's app: the site with only that page. */
+export const pageProject = (page: PageState, options: ProjectOptions) => siteProject(siteFromPage(page), options);
+
+export async function siteProject(site: SiteState, { starter, load, themeCss }: ProjectOptions): Promise<Record<string, string>> {
   const files = { ...starter };
   const dependencies: Record<string, string> = {};
   const seen = new Set<string>();
@@ -46,9 +52,9 @@ export async function pageProject(
           : file.content.replace(/(from\s+|import\s+)(["'])~(ui|lib)\//g, (_whole, lead: string, quote: string, alias: string) => `${lead}${quote}${alias === "ui" ? "@/components/ui" : "@/lib"}/`);
     }
   };
-  await Promise.all(pageBlocks(page).map(visit));
+  await Promise.all(siteBlocks(site).map(visit));
 
-  files["app/page.tsx"] = pageCode(page);
+  for (const page of siteFiles(site)) files[`app/${page.file}`] = page.code;
 
   const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string; dependencies?: Record<string, string> };
   pkg.name = "my-site";

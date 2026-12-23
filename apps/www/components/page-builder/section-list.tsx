@@ -23,7 +23,7 @@ function summaryOf(section: EditorSection) {
 }
 
 /** The sections a page can take, header first and footer last. */
-function AddSection({ sections, onAdd }: { sections: EditorSection[]; onAdd: (type: BlockType) => void }) {
+function AddSection({ sections, shared, onAdd }: { sections: EditorSection[]; shared: boolean; onAdd: (type: BlockType) => void }) {
   const [open, setOpen] = React.useState(false);
   const has = (role: string) => sections.some((section) => blockSpec(section.type).role === role);
   const order = { header: 0, section: 1, footer: 2 } as const;
@@ -54,7 +54,7 @@ function AddSection({ sections, onAdd }: { sections: EditorSection[]; onAdd: (ty
                   className="flex w-full flex-col items-start rounded-md px-2.5 py-2 text-left outline-none hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                 >
                   <span className="text-sm font-medium">{spec.title}</span>
-                  <span className="text-xs text-muted">{taken ? "Already on the page" : spec.description}</span>
+                  <span className="text-xs text-muted">{taken ? (shared ? "Already on every page" : "Already on the page") : spec.description}</span>
                 </button>
               </li>
             );
@@ -67,11 +67,13 @@ function AddSection({ sections, onAdd }: { sections: EditorSection[]; onAdd: (ty
 
 /**
  * The page's sections in order. Pick one to edit it; move sections with the arrows or by
- * dragging. A header stays first and a footer last.
+ * dragging. A header stays first and a footer last. In a site of more than one page (`shared`),
+ * the header and footer are the same on every page, and the list says so.
  */
 export function SectionList({
   sections,
   selected,
+  shared = false,
   onSelect,
   onMove,
   onDuplicate,
@@ -80,6 +82,7 @@ export function SectionList({
 }: {
   sections: EditorSection[];
   selected: string | null;
+  shared?: boolean;
   onSelect: (key: string) => void;
   onMove: (key: string, to: number) => void;
   onDuplicate: (key: string) => void;
@@ -160,7 +163,10 @@ export function SectionList({
                   className="min-w-0 flex-1 rounded-md py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="block text-sm font-medium">{spec.title}</span>
-                  <span className="block truncate text-xs text-muted">{summaryOf(section)}</span>
+                  <span className="block truncate text-xs text-muted">
+                    {shared && !movable ? "Every page · " : ""}
+                    {summaryOf(section)}
+                  </span>
                 </button>
                 <div className="flex shrink-0 items-center">
                   {movable ? (
@@ -187,7 +193,7 @@ export function SectionList({
       ) : (
         <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">No sections yet.</p>
       )}
-      <AddSection sections={sections} onAdd={onAdd} />
+      <AddSection sections={sections} shared={shared} onAdd={onAdd} />
     </div>
   );
 }

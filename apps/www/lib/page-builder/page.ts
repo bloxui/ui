@@ -189,28 +189,44 @@ async function transform(bytes: Uint8Array, stream: CompressionStream | Decompre
   return new Uint8Array(await new Response(output).arrayBuffer());
 }
 
-/** The page as the value of a link's "page" parameter: compressed JSON, safe in a URL. */
+/** The longest "page" parameter a link may have, after its format. */
+export const MAX_LINK_DATA = 40_000;
+
+/** JSON as the value of a link's "page" parameter: "<format>.<compressed JSON>", safe in a URL. */
+export async function encodeData(format: string, data: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  return `${format}.${toBase64Url(await transform(bytes, new CompressionStream("deflate")))}`;
+}
+
+/** Reads what encodeData made. Returns null when the value is not one or is too big. */
+export async function decodeData(value: string): Promise<{ format: string; data: unknown } | null> {
+  const [format, data, ...rest] = value.split(".");
+  if (!format || !data || rest.length || data.length > MAX_LINK_DATA) return null;
+  try {
+    const bytes = await transform(fromBase64Url(data), new DecompressionStream("deflate"));
+    if (bytes.length > 200_000) return null;
+    return { format, data: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+  } catch {
+    return null;
+  }
+}
+
+/** A section as a link stores it: [type] or [type, props]. */
+export const compactSection = (section: PageSection) => (Object.keys(section.props).length ? [section.type, section.props] : [section.type]);
+
+/** Reads compactSection's output; anything else becomes null, which cleanPage leaves out. */
+export const expandSection = (entry: unknown) => (Array.isArray(entry) ? { type: entry[0], props: entry[1] ?? {} } : null);
+
+/** The page as the value of a link's "page" parameter. */
 export async function encodePage(page: PageState): Promise<string> {
-  const compact = page.sections.map((section) => (Object.keys(section.props).length ? [section.type, section.props] : [section.type]));
-  const bytes = new TextEncoder().encode(JSON.stringify(compact));
-  return `${FORMAT}.${toBase64Url(await transform(bytes, new CompressionStream("deflate")))}`;
+  return encodeData(FORMAT, page.sections.map(compactSection));
 }
 
 /** Reads a "page" parameter. Returns null when it is not one; bad sections are left out. */
 export async function decodePage(value: string): Promise<PageState | null> {
-  const [format, data] = value.split(".");
-  if (format !== FORMAT || !data || data.length > 40_000) return null;
-  try {
-    const bytes = await transform(fromBase64Url(data), new DecompressionStream("deflate"));
-    if (bytes.length > 200_000) return null;
-    const compact = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-    if (!Array.isArray(compact)) return null;
-    return cleanPage({
-      sections: compact.map((entry) => (Array.isArray(entry) ? { type: entry[0], props: entry[1] ?? {} } : null)),
-    });
-  } catch {
-    return null;
-  }
+  const decoded = await decodeData(value);
+  if (!decoded || decoded.format !== FORMAT || !Array.isArray(decoded.data)) return null;
+  return cleanPage({ sections: decoded.data.map(expandSection) });
 }
 
 // --- What a page renders --------------------------------------------------------------------
@@ -306,6 +322,8 @@ export interface CodeOptions {
   blocks?: string;
   /** Import path of the lib folder (for the icons). */
   lib?: string;
+  /** The page's title, for a page of a site other than its home page. */
+  title?: string;
 }
 
 const WIDTH = 100;
@@ -416,7 +434,7 @@ function element(section: ResolvedSection, indent: number, icons: Set<string>, u
  * The page as a Next.js page.tsx. Header and footer sit outside <main>, the sections inside it.
  * Only changed settings are written, so the code reads like hand-written code.
  */
-export function pageCode(page: PageState, { blocks = "@/components/blocks", lib = "@/lib" }: CodeOptions = {}): string {
+export function pageCode(page: PageState, { blocks = "@/components/blocks", lib = "@/lib", title }: CodeOptions = {}): string {
   const sections = resolvePage(page);
   const icons = new Set<string>();
   const uses = new Map<string, Set<string>>();
@@ -444,7 +462,10 @@ export function pageCode(page: PageState, { blocks = "@/components/blocks", lib 
     .map(([file, names]) => `import { ${names.sort((a, b) => a.localeCompare(b)).join(", ")} } from "${blocks}/${file}";`);
   if (icons.size) importLines.push(`import { ${[...icons].sort().join(", ")} } from "${lib}/icons";`);
 
-  return `${importLines.join("\n")}${importLines.length ? "\n\n" : ""}export default function Page() {
+  // The browser tab shows the page's own name; the layout's title stays the site's.
+  const metadata = title?.trim() ? `export const metadata = { title: ${quote(title.trim())} };\n\n` : "";
+
+  return `${importLines.join("\n")}${importLines.length ? "\n\n" : ""}${metadata}export default function Page() {
   return (
     <>
 ${body.join("\n")}
