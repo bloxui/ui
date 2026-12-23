@@ -79,10 +79,6 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 /**
- * A value for one field, cleaned up, or undefined when it can't be used. Share links come from
- * anywhere, so everything is checked: types, lengths, list sizes, allowed choices.
- */
-/**
  * Whether a link is safe to put in a page: relative, or http, https, mailto or tel. Anything
  * else (javascript:, data:…) could run code when clicked.
  */
@@ -91,7 +87,11 @@ export function safeHref(value: string): boolean {
   return scheme === undefined || ["http", "https", "mailto", "tel"].includes(scheme);
 }
 
-function cleanField(field: Field, value: unknown): FieldValue | undefined {
+/**
+ * A value for one field, cleaned up, or undefined when it can't be used. Share links come from
+ * anywhere, so everything is checked: types, lengths, list sizes, allowed choices.
+ */
+export function cleanField(field: Field, value: unknown): FieldValue | undefined {
   switch (field.kind) {
     case "text":
       if (typeof value !== "string") return undefined;
@@ -121,7 +121,8 @@ function cleanField(field: Field, value: unknown): FieldValue | undefined {
       return value
         .filter(isPlainObject)
         .slice(0, field.max)
-        .map((item) => cleanValues(field.fields, item));
+        // An entry with settings missing gets them from a new entry, so it never renders half-empty.
+        .map((item) => cleanValues(field.fields, { ...field.newItem, ...item }));
     }
   }
 }

@@ -22,7 +22,11 @@ export default function BuilderPage() {
             theme. Then start a Next.js app with it, add it to your project, or copy the code.
           </p>
           <p className="text-sm text-muted">
-            The link in the address bar always opens this page as it is now.{" "}
+            The link in the address bar always opens this page as it is now. You can also{" "}
+            <Link href="/docs/mcp#pages" className="font-medium text-brand-text underline-offset-4 hover:underline">
+              ask your AI assistant to make one
+            </Link>
+            .{" "}
             <Link href="/blocks" className="font-medium text-brand-text underline-offset-4 hover:underline">
               See every block
             </Link>
