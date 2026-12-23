@@ -310,6 +310,30 @@ describe("page tools", () => {
     assert.doesNotMatch(JSON.stringify(await decodePage(new URL(link).searchParams.get("page"))), /javascript/i);
   });
 
+  test("create_page makes a site from pages, sharing one navbar and footer", async () => {
+    const { decodeSite } = await import("../../../apps/www/lib/page-builder/site.ts");
+    const pages = [
+      { name: "Home", path: "/", sections: coffee },
+      { name: "Plans", path: "/plans", sections: [{ type: "pricing", props: { title: "Plans" } }, { type: "faq", props: { title: "Plan questions", items: [{ question: "Can I skip?", answer: "Yes." }] } }] },
+      { name: "About us", path: "about", sections: [{ type: "cta" }] },
+    ];
+    const text = await createPage(online, { pages, includeCode: true, packageManager: "pnpm" });
+    assert.match(text, /^# Site ready/);
+    const link = text.match(/Page builder link: (\S+)/)[1];
+    assert.ok(link.startsWith(`${site}/builder?page=2.`));
+    const built = await decodeSite(new URL(link).searchParams.get("page"));
+    assert.deepEqual(built.pages.map((page) => page.path), ["/", "/plans", "/about"]);
+    assert.equal(built.header.props.brand, "BeanBox");
+    assert.match(text, /- Plans \(`\/plans`, app\/plans\/page\.tsx\): Navbar \(`navbar`\), Pricing \(`pricing`\), FAQ \(`faq`\), Footer \(`footer`\)/);
+    assert.match(text, /## Fix these[\s\S]*the path "about" became "\/about"/);
+    assert.match(text, /\/plans, section 2 \(`pricing`\): /);
+    assert.match(text, /writes each page to its own file under app\//);
+    for (const file of ["page.tsx", "plans/page.tsx", "about/page.tsx"]) assert.match(text, new RegExp(`## app/${file.replace(".", "\\.")}\n\n\`\`\`tsx\nimport `));
+    assert.match(text, /export const metadata = \{ title: "About us" \};/);
+    await assert.rejects(createPage(online, { pages, sections: coffee }), /not both/);
+    await assert.rejects(createPage(online, {}), /Give the page's "sections"/);
+  });
+
   test("create_page explains a plan with nothing usable, and a local registry", async () => {
     await assert.rejects(createPage(online, { sections: [{ type: "carousel" }] }), /no sections it can use[\s\S]*"carousel" is not a section/);
     await assert.rejects(createPage(registry, { sections: coffee }), /needs the Blox UI website/);

@@ -211,7 +211,7 @@ export async function getPageSections(registry, { types } = {}) {
   if (unknown.length) throw new RegistryError(`${quote(unknown)} ${unknown.length === 1 ? "is not a section" : "are not sections"}. Sections: ${quote(all)}.`);
   const chosen = types?.length ? data.sections.filter((section) => types.includes(section.type)) : data.sections;
 
-  const out = ["# Page sections", "", ...data.rules.map((rule) => `- ${rule}`), `- Up to ${data.maxSections} sections.`, ""];
+  const out = ["# Page sections", "", ...data.rules.map((rule) => `- ${rule}`), `- Up to ${data.maxSections} sections a page.`, ...(data.maxPages ? [`- A site has up to ${data.maxPages} pages: pass pages to create_page instead of sections.`] : []), ""];
   for (const section of chosen) {
     out.push(`## \`${section.type}\`: ${section.title} (${section.role})`, "", `${section.description}.`, "", ...section.fields.map((field) => fieldLine(field)), "");
     if (types?.length) out.push("Defaults (what each setting shows when it is left out):", "", "```json", JSON.stringify(section.defaults, null, 2), "```", "");
@@ -224,21 +224,29 @@ export async function getPageSections(registry, { types } = {}) {
   return out.join("\n");
 }
 
-/** Turns a page plan into a page builder link, what to fix, and how to use the page. */
-export async function createPage(registry, { sections, theme, includeCode = false, packageManager = "npm" }) {
-  const page = await registry.createPage({ sections, ...(theme ? { theme } : {}) });
+/** Turns a page or site plan into a page builder link, what to fix, and how to use it. */
+export async function createPage(registry, { sections, pages, theme, includeCode = false, packageManager = "npm" }) {
+  if (!sections?.length && !pages?.length) throw new RegistryError('Give the page\'s "sections", or "pages" for a site of several pages.');
+  if (sections?.length && pages?.length) throw new RegistryError('Give "sections" for one page or "pages" for a site, not both.');
+  const page = await registry.createPage({ ...(pages?.length ? { pages } : { sections }), ...(theme ? { theme } : {}) });
+  const site = Array.isArray(page.pages) ? page.pages : null;
+  const what = site ? "site" : "page";
+  const list = (items) => items.map((section) => `${section.title} (\`${section.type}\`)`).join(", ");
   const out = [
-    "# Page ready",
+    `# ${site ? "Site" : "Page"} ready`,
     "",
     `Page builder link: ${page.link}`,
     "",
-    "Give the user this link: it opens the page in the page builder, where they can see it at any screen size, in light or dark, and change anything. The link holds the whole page; nothing is stored on the site.",
-    "",
-    `Sections: ${page.sections.map((section) => `${section.title} (\`${section.type}\`)`).join(", ")}.${page.theme ? ` Theme: ${page.theme}.` : ""}`,
+    `Give the user this link: it opens the ${what} in the page builder, where they can see it at any screen size, in light or dark, and change anything. The link holds the whole ${what}; nothing is stored on the site.`,
     "",
   ];
+  if (site) {
+    out.push(`Pages (each shows the shared navbar and footer):${page.theme ? ` Theme: ${page.theme}.` : ""}`, "", ...site.map((item) => `- ${item.name} (\`${item.path}\`, app/${item.file}): ${list(item.sections)}`), "");
+  } else {
+    out.push(`Sections: ${list(page.sections)}.${page.theme ? ` Theme: ${page.theme}.` : ""}`, "");
+  }
   if (page.notes.length) {
-    out.push("## Fix these", "", "The page builder had to leave out or change these parts of the plan:", "", ...page.notes.map((note) => `- ${note}`), "", "Fix them and call create_page again.", "");
+    out.push("## Fix these", "", `The page builder had to leave out or change these parts of the plan:`, "", ...page.notes.map((note) => `- ${note}`), "", "Fix them and call create_page again.", "");
   }
   if (page.exampleContent?.length) {
     out.push(
@@ -246,7 +254,7 @@ export async function createPage(registry, { sections, theme, includeCode = fals
       "",
       'These settings were left out, so they show the builder\'s made-up example product ("Nimbus"). Write them for the user\'s product, or leave the section out:',
       "",
-      ...page.exampleContent.map((entry) => `- Section ${entry.section} (\`${entry.type}\`): ${quote(entry.keys)}`),
+      ...page.exampleContent.map((entry) => `- ${entry.page ? `${entry.page}, section` : "Section"} ${entry.section} (\`${entry.type}\`): ${quote(entry.keys)}`),
       "",
     );
   }
@@ -254,29 +262,23 @@ export async function createPage(registry, { sections, theme, includeCode = fals
   out.push(
     "## Use it",
     "",
-    "Start a new Next.js app with the page:",
+    `Start a new Next.js app with the ${what}:`,
     "",
     "```bash",
     cliCommand(packageManager, `create my-site --page "${page.link}"`),
     "```",
     "",
-    "Or add it to a project that already uses Blox UI (it adds the blocks and the theme, and writes app/page.tsx; --out writes it elsewhere, and an existing page is kept unless --overwrite):",
+    site
+      ? "Or add it to a project that already uses Blox UI (it adds the blocks and the theme, and writes each page to its own file under app/; pages that already exist are kept unless --overwrite):"
+      : "Or add it to a project that already uses Blox UI (it adds the blocks and the theme, and writes app/page.tsx; --out writes it elsewhere, and an existing page is kept unless --overwrite):",
     "",
     "```bash",
     cliCommand(packageManager, `page "${page.link}"`),
     "```",
   );
   if (includeCode) {
-    out.push(
-      "",
-      "## app/page.tsx",
-      "",
-      `It needs these blocks: \`${cliCommand(packageManager, `add ${page.blocks.join(" ")}`)}\`.`,
-      "",
-      "```tsx",
-      page.code.trimEnd(),
-      "```",
-    );
+    out.push("", `It needs these blocks: \`${cliCommand(packageManager, `add ${page.blocks.join(" ")}`)}\`.`);
+    for (const item of site ?? [{ file: "page.tsx", code: page.code }]) out.push("", `## app/${item.file}`, "", "```tsx", item.code.trimEnd(), "```");
   }
   return out.join("\n");
 }
