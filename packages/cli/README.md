@@ -15,7 +15,7 @@ npx @bloxui/cli create my-site --page "<page builder link>"
 
 Makes a Next.js app in `my-app` from a [template](https://bloxui-kit.vercel.app/templates): every page, component and helper is a file in your project, the packages are in `package.json`, and they are installed for you. `blox add` works in it as in any project.
 
-With `--page`, the app is a minimal starter whose home page is the one you made in the [page builder](https://bloxui-kit.vercel.app/builder), with its blocks and theme.
+With `--page`, the app is a minimal starter whose home page is the one you made in the [page builder](https://bloxui-kit.vercel.app/builder), with its blocks and theme. A site made there brings every page, each in its own folder under `app/`.
 
 ## Set up an existing project
 
@@ -88,6 +88,8 @@ npx @bloxui/cli page "<link>" --out app/home/page.tsx   # somewhere other than a
 
 It adds the blocks the page uses, writes the page to `app/page.tsx` (or `src/app/page.tsx`) with imports that match your project, and adds the page's theme. An existing page is kept unless you pass `--overwrite`.
 
+A link to a site of several pages writes each page to its own file, so its links keep working: `/` to `app/page.tsx`, `/pricing` to `app/pricing/page.tsx`. Pages that already exist are kept unless you pass `--overwrite`, and nothing is written until every page can be. `--out` is for single pages only.
+
 ## Options
 
 | Option | Does |
@@ -98,7 +100,7 @@ It adds the blocks the page uses, writes the page to `app/page.tsx` (or `src/app
 | `--force` | `init`: recreate `blox.json` |
 | `--theme <link>` | `init`, `create`: also use a theme from the theme builder |
 | `--template <name>` | `create`: the template to start from |
-| `--page <link>` | `create`: start from a page made in the page builder |
+| `--page <link>` | `create`: start from a page or site made in the page builder |
 | `--out <path>` | `page`: where to write the page (default `app/page.tsx`) |
 | `--registry <url>` | Use another registry, a URL or a local folder |
 | `--cwd <path>` | Run in another folder |

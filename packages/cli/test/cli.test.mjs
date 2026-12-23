@@ -553,22 +553,33 @@ describe("blox page and blox create --page", () => {
   let origin;
   let link;
   let code;
+  let site;
+  let siteLink;
   before(async () => {
     // Serves /builder/code and /themes/css with the site's real code, like the deployed endpoints.
     const { parseTheme, themeCss, themeQuery } = await import("../../../apps/www/lib/theme.ts");
     const pages = await import("../../../apps/www/lib/page-builder/page.ts");
+    const sites = await import("../../../apps/www/lib/page-builder/site.ts");
     server = createServer(async (request, response) => {
       const url = new URL(request.url, "http://localhost");
       if (url.pathname === "/builder/code") {
-        const built = await pages.decodePage(url.searchParams.get("page") ?? "");
+        const built = await sites.decodeSite(url.searchParams.get("page") ?? "");
         if (!built) {
           response.writeHead(400, { "Content-Type": "application/json" });
           response.end(JSON.stringify({ error: "Not a page" }));
           return;
         }
         const theme = themeQuery(parseTheme(url.searchParams));
+        const options = { blocks: "~blocks", lib: "~lib" };
         response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ blocks: pages.pageBlocks(built), code: pages.pageCode(built, { blocks: "~blocks", lib: "~lib" }), ...(theme ? { theme } : {}) }));
+        response.end(
+          JSON.stringify({
+            blocks: sites.siteBlocks(built),
+            code: pages.pageCode(sites.pageOf(built, 0), options),
+            ...(sites.isSinglePage(built) ? {} : { pages: sites.siteFiles(built, options).map(({ name, path, file, code }) => ({ name, path, file, code })) }),
+            ...(theme ? { theme } : {}),
+          }),
+        );
       } else if (url.pathname === "/themes/css") {
         const theme = parseTheme(url.searchParams);
         response.writeHead(200, { "Content-Type": "text/css" });
@@ -590,6 +601,14 @@ describe("blox page and blox create --page", () => {
     };
     link = `${origin}/builder?page=${await pages.encodePage(pages.cleanPage(built))}&hue=150`;
     code = pages.pageCode(pages.cleanPage(built));
+    // A site with a nested page and every block somewhere.
+    const preset = sites.SITE_PRESETS[0].site;
+    site = sites.cleanSite({
+      ...preset,
+      pages: [...preset.pages, { name: "Getting started", path: "/docs/getting-started", sections: [{ type: "features", props: {} }, { type: "faq", props: {} }] }],
+    });
+    site.siteFiles = sites.siteFiles(site);
+    siteLink = `${origin}/builder?page=${await sites.encodeSite(site)}`;
   });
   after(() => new Promise((resolve) => server.close(resolve)));
 
@@ -623,7 +642,7 @@ describe("blox page and blox create --page", () => {
     assert.equal(checked.code, 0, checked.output);
   });
 
-  test("page keeps an existing page unless --overwrite, before reaching the network", async () => {
+  test("page keeps an existing page unless --overwrite, before writing anything", async () => {
     const cwd = await createProject("page-existing", { src: true, alias: true });
     assert.equal(blox(cwd, "init").code, 0);
     await writeFile(join(cwd, "src/app/page.tsx"), "mine");
@@ -637,6 +656,45 @@ describe("blox page and blox create --page", () => {
     assert.equal(replaced.code, 0, replaced.output);
     assert.match(replaced.output, /replaced\s+src\/app\/page\.tsx/);
     assert.equal(await readFile(join(cwd, "src/app/page.tsx"), "utf8"), code);
+  });
+
+  test("page writes every page of a site in its own folder, and it type-checks", async () => {
+    const cwd = await createProject("site-alias", { src: true, alias: true });
+    assert.equal(blox(cwd, "init").code, 0);
+    const result = await bloxAsync(cwd, "page", siteLink);
+    assert.equal(result.code, 0, result.output);
+    assert.match(result.output, /Adding the site \(5 pages: \/, \/pricing, \/blog, \/contact, \/docs\/getting-started;/);
+    for (const page of site.siteFiles) {
+      assert.match(result.output, new RegExp(`created\\s+src/app/${page.file}`));
+      assert.equal(await readFile(join(cwd, "src/app", page.file), "utf8"), page.code, page.file);
+    }
+    assert.match(await readFile(join(cwd, "src/app/pricing/page.tsx"), "utf8"), /export const metadata = \{ title: "Pricing" \};/);
+    assert.doesNotMatch(await readFile(join(cwd, "src/app/page.tsx"), "utf8"), /metadata/);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
+  });
+
+  test("page keeps a site's existing pages unless --overwrite, and refuses --out", async () => {
+    const cwd = await createProject("site-existing", { src: false, alias: false });
+    assert.equal(blox(cwd, "init").code, 0);
+    await mkdir(join(cwd, "app/blog"), { recursive: true });
+    await writeFile(join(cwd, "app/page.tsx"), "mine");
+    await writeFile(join(cwd, "app/blog/page.tsx"), "my blog");
+    const refused = await bloxAsync(cwd, "page", siteLink);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.output, /app\/page\.tsx, app\/blog\/page\.tsx already exist\. Replace them with --overwrite/);
+    assert.equal(existsSync(join(cwd, "app/pricing")), false, "nothing written");
+    assert.equal(existsSync(join(cwd, "components/blocks")), false, "nothing installed");
+
+    const out = await bloxAsync(cwd, "page", siteLink, "--out", "app/x/page.tsx");
+    assert.match(out.output, /This is a site of 5 pages.*Leave out --out/);
+
+    const replaced = await bloxAsync(cwd, "page", siteLink, "--overwrite");
+    assert.equal(replaced.code, 0, replaced.output);
+    assert.match(replaced.output, /replaced\s+app\/blog\/page\.tsx/);
+    assert.match(await readFile(join(cwd, "app/docs/getting-started/page.tsx"), "utf8"), /from "\.\.\/\.\.\/\.\.\/components\/blocks\/features"/);
+    const checked = typecheck(cwd);
+    assert.equal(checked.code, 0, checked.output);
   });
 
   test("page explains a missing config, link or bad answer", async () => {

@@ -7,7 +7,7 @@
  *   blox list                 show what the registry offers
  *   blox theme <link>         use a theme made in the theme builder
  *   blox create my-app --template dashboard   start a new app from a template
- *   blox page <link>          add a page made in the page builder
+ *   blox page <link>          add a page or a whole site made in the page builder
  *   blox diff                 see which components have changed since you added them
  *   blox update button        bring in the latest version, keeping your own edits
  */
@@ -41,7 +41,7 @@ Commands:
   theme <link>      Use a theme from the theme builder (https://bloxui-kit.vercel.app/themes)
   create <folder>   Start a new Next.js app from a template (--template dashboard),
                     or from a page made in the page builder (--page <link>)
-  page <link>       Add a page made in the page builder (https://bloxui-kit.vercel.app/builder)
+  page <link>       Add a page or a site made in the page builder (https://bloxui-kit.vercel.app/builder)
   diff [names...]   Show what has changed in Blox UI since you added your components
   update [names...] Bring in the latest versions, keeping the changes you made
 
@@ -54,7 +54,8 @@ Options:
   --theme <link>    init, create: also use a theme from the theme builder
   --template <name> create: the template to start from
   --page <link>     create: start from a page made in the page builder
-  --out <path>      page: the file to write (default: app/page.tsx)
+  --out <path>      page: the file to write (default: app/page.tsx). A site's pages
+                    always go in app/, each in its own folder
   --registry <url>  Registry URL or local folder (default: ${DEFAULT_REGISTRY})
   --cwd <path>      Project folder (default: current folder)
   -h, --help        Show this help
@@ -328,7 +329,16 @@ export function pageCodeUrl(link) {
   return url.href;
 }
 
-/** A page from the page builder: the blocks it uses, its code and, if it has one, its theme link. */
+/** A site page's file inside app/: "page.tsx" for the home page, "pricing/page.tsx", up to three folders deep. */
+const SITE_FILE = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\/){0,3}page\.tsx$/;
+
+/** A page's code as the page builder writes it. */
+const isPageCode = (code) => typeof code === "string" && code.length < 200_000 && code.includes("export default function Page()");
+
+/**
+ * A page or a site from the page builder: the blocks it uses, its code and, if it has one, its
+ * theme link. A site also has `pages`, each with the file it goes in under app/.
+ */
 async function fetchPage(link) {
   const url = pageCodeUrl(link);
   let response;
@@ -350,22 +360,34 @@ async function fetchPage(link) {
     Array.isArray(page.blocks) &&
     page.blocks.length <= 40 &&
     page.blocks.every((name) => typeof name === "string" && /^block-[a-z][a-z-]*$/.test(name)) &&
-    typeof page.code === "string" &&
-    page.code.length < 200_000 &&
-    page.code.includes("export default function Page()") &&
-    (page.theme === undefined || (typeof page.theme === "string" && /^[\w=&.%-]*$/.test(page.theme)));
+    isPageCode(page.code) &&
+    (page.theme === undefined || (typeof page.theme === "string" && /^[\w=&.%-]*$/.test(page.theme))) &&
+    (page.pages === undefined ||
+      (Array.isArray(page.pages) &&
+        page.pages.length >= 1 &&
+        page.pages.length <= 10 &&
+        page.pages.every((item) => item && SITE_FILE.test(item.file) && typeof item.path === "string" && typeof item.name === "string" && isPageCode(item.code)) &&
+        new Set(page.pages.map((item) => item.file)).size === page.pages.length &&
+        page.pages.some((item) => item.file === "page.tsx")));
   if (!valid) throw new CliError(`${url} did not return a page.`);
   const themeLink = page.theme ? `${new URL(url).origin}${new URL(url).pathname.replace(/\/builder\/code$/, "/themes")}?${page.theme}` : null;
-  return { blocks: page.blocks, code: page.code, themeLink };
+  const pages = page.pages?.map(({ name, path, file, code }) => ({ name, path, file, code })) ?? null;
+  return { blocks: page.blocks, code: page.code, themeLink, pages };
 }
+
+/** Where each page of a site goes: under the app folder, in a folder named after its path. */
+const siteTargets = (site, appDir) => site.pages.map((item) => ({ ...item, target: `${appDir}/${item.file}` }));
+
+/** The project's app folder: app, or src/app when the components live in src/. */
+const appFolder = (config) => `${config.dirs.ui.startsWith("src/") ? "src/" : ""}app`;
 
 /** Where a page goes when --out is not given: the app router's home page. */
 function defaultPagePath(config, cwd) {
-  const base = config.dirs.ui.startsWith("src/") ? "src/" : "";
-  if (!existsSync(join(cwd, `${base}app`))) {
-    throw new CliError(`No ${base}app folder found. Say where to write the page with --out, e.g. --out ${base}app/page.tsx.`);
+  const app = appFolder(config);
+  if (!existsSync(join(cwd, app))) {
+    throw new CliError(`No ${app} folder found. Say where to write the page with --out, e.g. --out ${app}/page.tsx.`);
   }
-  return `${base}app/page.tsx`;
+  return `${app}/page.tsx`;
 }
 
 /** The page's code with imports pointing at the project's blocks and lib folders. */
@@ -399,24 +421,43 @@ async function page(options, cwd) {
   if (!link) throw new CliError('Give the link from the page builder, e.g. blox page "https://bloxui-kit.vercel.app/builder?page=…".');
   const registry = createRegistry(options.registry ?? config.registry ?? DEFAULT_REGISTRY);
   const path = options.out ?? defaultPagePath(config, cwd);
-  if (existsSync(join(cwd, path)) && !options.overwrite) {
-    throw new CliError(`${path} already exists. Write the page somewhere else with --out, e.g. --out app/home/page.tsx, or replace it with --overwrite.`);
-  }
+  const pageTaken = () => {
+    if (existsSync(join(cwd, path)) && !options.overwrite) {
+      throw new CliError(`${path} already exists. Write the page somewhere else with --out, e.g. --out app/home/page.tsx, or replace it with --overwrite.`);
+    }
+  };
+  // A page given a place of its own can be refused before reaching the network.
+  if (options.out) pageTaken();
 
   // Everything that can fail on the network happens before anything is written.
   const built = await fetchPage(link);
+  const targets = built.pages ? siteTargets(built, appFolder(config)) : null;
+  if (!targets) pageTaken();
+  else {
+    // A site's pages link to each other by path, so they go where those paths are.
+    if (options.out) throw new CliError(`This is a site of ${targets.length} pages, and each goes in its own folder under ${appFolder(config)}/. Leave out --out.`);
+    const taken = targets.filter((item) => existsSync(join(cwd, item.target))).map((item) => item.target);
+    if (taken.length && !options.overwrite) {
+      throw new CliError(`${taken.join(", ")} ${taken.length === 1 ? "already exists" : "already exist"}. Replace ${taken.length === 1 ? "it" : "them"} with --overwrite, or add the site to a new app: blox create my-site --page "<link>".`);
+    }
+  }
   const themeCss = built.themeLink ? await fetchTheme(built.themeLink) : null;
 
-  log.out(`Adding the page (${built.blocks.map((name) => name.replace(/^block-/, "")).join(", ")})`);
+  const blocks = built.blocks.map((name) => name.replace(/^block-/, "")).join(", ");
+  log.out(targets ? `Adding the site (${targets.length} pages: ${targets.map((item) => item.path).join(", ")}; blocks: ${blocks})` : `Adding the page (${blocks})`);
   const { results, dependencies } = await installItems(built.blocks, { registry, config, cwd, overwrite: false, dryRun: options.dryRun });
   reportFiles(results, options.dryRun);
-  await writePage(built, { config, cwd, path, overwrite: options.overwrite, dryRun: options.dryRun });
+  if (targets) {
+    for (const item of targets) await writePage(item, { config, cwd, path: item.target, overwrite: options.overwrite, dryRun: options.dryRun });
+  } else {
+    await writePage(built, { config, cwd, path, overwrite: options.overwrite, dryRun: options.dryRun });
+  }
   if (themeCss) await writeTheme(themeCss, { config, cwd, dryRun: options.dryRun });
   await installDependencies(dependencies, { cwd, install: options.install, dryRun: options.dryRun });
 
   const skipped = results.filter((result) => result.action === "skipped").length;
   if (skipped > 0) log.out(`\n${skipped} block${skipped === 1 ? " was" : "s were"} left as ${skipped === 1 ? "it is" : "they are"} because you changed ${skipped === 1 ? "it" : "them"}. Run "blox diff" to compare with the latest.`);
-  log.out(`\nDone. The page is in ${path}.`);
+  log.out(targets ? `\nDone. The pages are in ${appFolder(config)}/: ${targets.map((item) => item.target).join(", ")}.` : `\nDone. The page is in ${path}.`);
 }
 
 /** Where `create` puts things: the layout a fresh Next.js app without src/ has. */
@@ -494,7 +535,11 @@ async function create(options, cwd) {
     dryRun: options.dryRun,
   });
   log.step(`${(options.dryRun ? "would add" : "added").padEnd(12)} ${results.length} Blox UI files (${built ? "blocks, " : ""}components, helpers and the theme)`);
-  if (built) await writePage(built, { config, cwd: target, path: "app/page.tsx", overwrite: false, dryRun: options.dryRun });
+  if (built?.pages) {
+    for (const item of siteTargets(built, "app")) await writePage(item, { config, cwd: target, path: item.target, overwrite: false, dryRun: options.dryRun });
+  } else if (built) {
+    await writePage(built, { config, cwd: target, path: "app/page.tsx", overwrite: false, dryRun: options.dryRun });
+  }
 
   // The components' packages go into package.json, so one install sets everything up.
   pkg.dependencies = Object.fromEntries(
